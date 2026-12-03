@@ -16,8 +16,16 @@ Electron、electron-vite、React、TypeScript、Tailwind CSS 和 shadcn/ui。应
 
 仓库处于初始化阶段。Windows 运行环境、依赖安装与启动步骤将在可运行的桌面框架提交时补充。功能范围、验收要求和提交约定见[产品需求文档](doc/product_doc.md)。
 
+## 界面概念图
+
+三张阅读器概念图使用同一篇示例文章，便于比较正文布局与批注样式。图稿及设计记录见[阅读器界面概念](doc/ui-concepts/README.md)。
+
 ## AI 配置与资源来源
 
 按产品约定，应用将通过设置弹窗配置 API Base URL、API Key 和模型。已导入的内容可离线阅读，在线导入与新的 AI 解释需要网络。
 
 内置示例将使用开放许可文章。文章及其他第三方资源的来源与许可证随资源登记。
+
+## AI 工具使用说明
+
+本阶段使用 Codex 初始化仓库，使用 ImageGen 生成阅读器界面概念图。生成提示词、设计依据及待确认事项见[设计记录](doc/ui-concepts/README.md)。
