@@ -41,6 +41,7 @@ const api: DeepReadApi = {
     vocabularyQuiz: (entryIds) => ipcRenderer.invoke('ai:vocabulary-quiz', entryIds)
   },
   quizArchive: {
+    groups: () => ipcRenderer.invoke('quiz-archive:groups'),
     list: (id) => ipcRenderer.invoke('quiz-archive:list', id),
     save: (quiz) => ipcRenderer.invoke('quiz-archive:save', quiz)
   },

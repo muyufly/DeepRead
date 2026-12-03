@@ -166,4 +166,15 @@ export interface ArticleQuiz {
   createdAt: string
 }
 
+export interface SavedQuiz {
+  quiz: ArticleQuiz
+  scope: string
+}
+
+export interface ArticleQuizGroup {
+  articleId: string
+  title: string
+  sets: SavedQuiz[]
+}
+
 export const vocabularyQuizLimit = 5

@@ -8,7 +8,8 @@ import { makeAi, publicSettings, saveSettings, testSettings } from './ai'
 import { finishArxivPdf, importArxiv, importFile, importText, installSample } from './import'
 import { articleQuiz, quizOptions } from './quiz-schema'
 import { patchArticle, replaceFile, requireArticle, type Storage } from './storage'
-import { defaultQuizOptions, masteryLevels, readingModes, vocabularyQuizLimit, type Article, type ArticleSummary, type Selection } from '../shared/model'
+import { defaultQuizOptions, masteryLevels, readingModes, vocabularyQuizLimit, type Article, type ArticleQuizGroup, type ArticleSummary, type Selection } from '../shared/model'
+import { quizScope } from '../shared/quiz-scope'
 
 const id = z.string().regex(articleIdPattern)
 const blockId = z.string().min(1).max(75)
@@ -236,6 +237,20 @@ export async function registerIpc(store: Storage) {
   ipcMain.handle('ai:vocabulary-quiz', (_event, value: unknown) =>
     ai.vocabularyQuiz(z.array(id).min(1).max(vocabularyQuizLimit).parse(value)))
 
+  ipcMain.handle('quiz-archive:groups', async () => {
+    const [articles, quizzes] = await Promise.all([store.articles.read(), store.quizzes.read()])
+    const byId = new Map(articles.map((article) => [article.id, article]))
+    const groups = new Map<string, ArticleQuizGroup>()
+    for (const quiz of quizzes) {
+      const article = byId.get(quiz.articleId)
+      if (!article) continue
+      const set = { quiz, scope: quizScope(article.content, quiz.blockId) }
+      const group = groups.get(article.id)
+      if (group) group.sets.push(set)
+      else groups.set(article.id, { articleId: article.id, title: article.title, sets: [set] })
+    }
+    return [...groups.values()]
+  })
   ipcMain.handle('quiz-archive:list', async (_event, value: unknown) => {
     const article = await requireArticle(store, id.parse(value))
     return (await store.quizzes.read()).filter((quiz) => quiz.articleId === article.id)

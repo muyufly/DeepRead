@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { quizDifficultyLabels, type Article, type ArticleQuiz, type QuizOptions } from '../../shared/model'
+import { quizScope } from '../../shared/quiz-scope'
 import { errorMessage } from '@/lib/utils'
 import { QuizQuestions } from './quiz-dialog'
 import { QuizOptionsFields } from './quiz-options'
@@ -29,12 +30,6 @@ export function ReadingQuizDialog({ article, defaults, blockId, close }: {
     return () => { active = false }
   }, [article.id])
 
-  function scope(id?: string) {
-    if (!id) return '整篇文章'
-    const block = article.content.find((item) => item.id === id)
-    return block?.heading ? block.text.replace(/^#{1,6}\s+|\s+#+$/g, '') : '原文片段'
-  }
-
   function open(item: ArticleQuiz) {
     setError('')
     setAttempt(0)
@@ -62,7 +57,7 @@ export function ReadingQuizDialog({ article, defaults, blockId, close }: {
   const saved = !!quiz && archive?.some((item) => item.id === quiz.id)
   const available = archive?.filter((item) => !blockId || item.blockId === blockId)
 
-  return <Modal title="理解检验" description={scope(quiz ? quiz.blockId : blockId)} close={close}>
+  return <Modal title="理解检验" description={quizScope(article.content, quiz ? quiz.blockId : blockId)} close={close}>
     {quiz ? <>
       <div className="quiz-actions">
         <Button size="small" variant="ghost" onClick={() => { setError(''); setQuiz(undefined) }}>返回题组</Button>
@@ -80,7 +75,7 @@ export function ReadingQuizDialog({ article, defaults, blockId, close }: {
         <h3>已保存题组</h3>
         {!!available?.length ? <ul>{available.map((item) => <li key={item.id}>
           <div>
-            <strong>{scope(item.blockId)}</strong>
+            <strong>{quizScope(article.content, item.blockId)}</strong>
             <small>{item.options.count} 题 · {quizDifficultyLabels[item.options.difficulty]} · {new Date(item.createdAt).toLocaleString('zh-CN')}</small>
           </div>
           <Button variant="outline" size="small" disabled={generating} onClick={() => open(item)}>重测</Button>

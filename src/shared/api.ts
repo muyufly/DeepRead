@@ -1,5 +1,5 @@
 import type {
-  Annotation, Article, ArticleQuiz, ArticleSummary, Explanation, ImportSource, Location,
+  Annotation, Article, ArticleQuiz, ArticleQuizGroup, ArticleSummary, Explanation, ImportSource, Location,
   Mastery, PublicSettings, Quiz, QuizOptions, ReadingMode, ReadingRecord, Selection, SettingsUpdate, Vocabulary
 } from './model'
 
@@ -39,6 +39,7 @@ export interface DeepReadApi {
     vocabularyQuiz(entryIds: string[]): Promise<Quiz[]>
   }
   quizArchive: {
+    groups(): Promise<ArticleQuizGroup[]>
     list(articleId: string): Promise<ArticleQuiz[]>
     save(quiz: ArticleQuiz): Promise<void>
   }
