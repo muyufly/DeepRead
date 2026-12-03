@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, PointerEvent } from 'react'
 import { ArrowLeft, Bookmark, ChevronDown, X } from 'lucide-react'
 import { idleSeconds, type Annotation, type Article, type ContentBlock, type Explanation, type Location, type PublicSettings, type ReadingMode, type Selection, type Vocabulary } from '../../shared/model'
+import { readingSections, type ReadingSection } from '../../shared/reading-sections'
 import { errorMessage } from '@/lib/utils'
 import { Button } from './ui/button'
 import { Markdown } from './markdown'
@@ -21,6 +22,7 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
   const [mode, setMode] = useState(article.readingMode)
   const [pdf, setPdf] = useState(jump?.kind === 'pdf' || article.format === 'pdf')
   const [notes, setNotes] = useState<Annotation[]>([])
+  const sections = useMemo(() => readingSections(article.content), [article.content])
   const [entries, setEntries] = useState<Vocabulary[]>([])
   const [card, setCard] = useState<Card>()
   const [quizTarget, setQuizTarget] = useState<string | null>()
@@ -263,14 +265,18 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
       {pdf ? <Pdf id={article.id} viewport={viewport} ready={restore} /> :
         <article className="article-body" style={{ '--reading-size': settings.fontSize + 'px', '--reading-leading': settings.lineHeight } as CSSProperties}>
           <h1>{article.title}</h1>
-          {article.content.map((block) => <section className={'article-block block-' + block.type} key={block.id} data-block-id={block.id}>
-            <FlowContent block={block} html={article.format === 'html'} marked={mode !== 'clean'} saved={entries.some((entry) =>
-              entry.location.kind === 'flow' && entry.location.blockId === block.id && entry.word === block.hint?.term)} />
-            {mode !== 'clean' && !block.heading && <InlineNote
-              articleId={article.id} block={block} note={notes.find((note) => note.blockId === block.id)} mode={mode}
-              saved={(note) => setNotes((all) => [...all.filter((item) => item.blockId !== note.blockId), note])}
-              quiz={() => setQuizTarget(block.id)} />}
-          </section>)}
+          {article.content.map((block) => {
+            const section = sections.get(block.id)
+            const showNote = mode !== 'clean' && (!block.heading || section?.kind === 'abstract' || (mode === 'deep' && section))
+            return <section className={'article-block block-' + block.type} key={block.id} data-block-id={block.id}>
+              <FlowContent block={block} html={article.format === 'html'} marked={mode !== 'clean'} saved={entries.some((entry) =>
+                entry.location.kind === 'flow' && entry.location.blockId === block.id && entry.word === block.hint?.term)} />
+              {showNote && <InlineNote
+                articleId={article.id} block={block} section={section?.kind} note={notes.find((note) => note.blockId === block.id)} mode={mode}
+                saved={(note) => setNotes((all) => [...all.filter((item) => item.blockId !== note.blockId), note])}
+                quiz={() => setQuizTarget(block.id)} />}
+            </section>
+          })}
         </article>}
     </div>
     <footer className="reader-footer" aria-label="阅读进度">{Math.round(progress * 100)}%</footer>
@@ -305,8 +311,8 @@ function FlowContent({ block, html, marked, saved }: { block: ContentBlock; html
   return <div ref={ref} data-source-text className="source-content">{!html && <Markdown>{block.content}</Markdown>}</div>
 }
 
-function InlineNote({ articleId, block, note, mode, saved, quiz }: {
-  articleId: string; block: ContentBlock; note?: Annotation; mode: ReadingMode; saved(note: Annotation): void; quiz(): void
+function InlineNote({ articleId, block, section, note, mode, saved, quiz }: {
+  articleId: string; block: ContentBlock; section?: ReadingSection['kind']; note?: Annotation; mode: ReadingMode; saved(note: Annotation): void; quiz(): void
 }) {
   const [manual, setManual] = useState<boolean | undefined>()
   const [busy, setBusy] = useState(false)
@@ -314,7 +320,7 @@ function InlineNote({ articleId, block, note, mode, saved, quiz }: {
   const [question, setQuestion] = useState('')
   const [reply, setReply] = useState('')
   const open = manual ?? (mode === 'deep' && !!note)
-  const eligible = block.type !== 'text' || !!block.hint || !!note || mode === 'deep'
+  const eligible = !!section || block.type !== 'text' || !!block.hint || !!note || mode === 'deep'
   useEffect(() => { setManual(undefined) }, [mode])
   if (!eligible) return null
 
@@ -335,7 +341,8 @@ function InlineNote({ articleId, block, note, mode, saved, quiz }: {
 
   return <aside className="inline-note">
     <button className="note-toggle" onClick={() => void expand()} aria-expanded={open}>
-      {noteLabels[block.type]} <ChevronDown size={13} className={open ? 'rotate-180' : ''} />
+      {section === 'abstract' ? '摘要带读' : section ? '章节带读' : noteLabels[block.type]}
+      <ChevronDown size={13} className={open ? 'rotate-180' : ''} />
     </button>
     {open && <div className="note-body">
       {busy && <p role="status">正在生成批注…</p>}
@@ -348,7 +355,8 @@ function InlineNote({ articleId, block, note, mode, saved, quiz }: {
             try { setReply('正在生成回答…'); setReply(await window.deepread.ai.ask(articleId, block.id, question)) }
             catch (error) { setReply(errorMessage(error)) }
           }}>
-            <input aria-label="关于这一段的追问" placeholder="追问这一段" required value={question} onChange={(event) => setQuestion(event.target.value)} />
+            <input aria-label={section ? '关于本节的追问' : '关于这一段的追问'} placeholder={section ? '追问本节' : '追问这一段'}
+              required value={question} onChange={(event) => setQuestion(event.target.value)} />
             <Button size="small" type="submit" variant="outline">提问</Button>
           </form>
           {reply && <Markdown>{reply}</Markdown>}

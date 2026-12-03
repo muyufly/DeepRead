@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { pdfPath, readAsset } from './assets'
 import { patchArticle, replaceFile, requireArticle, type Storage } from './storage'
 import { cefrLevels, type Annotation, type Article, type ContentBlock, type Explanation, type Selection, type Settings, type SettingsUpdate } from '../shared/model'
+import { readingSections, type ReadingSection } from '../shared/reading-sections'
 
 const shortText = z.string().trim().min(1).max(1200)
 const answerText = z.string().trim().min(1).max(6500)
@@ -129,7 +130,19 @@ function locate(article: Article, id: string) {
   return block
 }
 
+function sectionContext(article: Article, section: ReadingSection) {
+  const text = article.content.slice(section.start, section.end).map((part) => part.text.trim()).filter(Boolean).join('\n\n')
+  const middle = Math.floor(text.length / 2)
+  const material = text.length <= 16000 ? text : [
+    text.slice(0, 6500), text.slice(middle - 2000, middle + 2000), text.slice(-5000)
+  ].join('\n\n（部分原文省略）\n\n')
+  return ['文章标题：' + article.title, '当前章节：' + section.title, '本节原文：\n' + material].join('\n\n')
+}
+
 function blockContext(article: Article, block: ContentBlock) {
+  const section = block.heading && readingSections(article.content).get(block.id)
+  if (section) return sectionContext(article, section)
+
   const index = article.content.indexOf(block)
   return [
     '文章标题：' + article.title,
@@ -174,6 +187,14 @@ const annotationInstructions: Record<ContentBlock['type'], string> = {
   image: '观察提供的实际图像，用简短的中文解释其主题、组件、相互关系及工作流程。'
 }
 const annotationResponse = z.object({ content: answerText })
+const sectionResponse = z.object({
+  summary: shortText,
+  understanding: z.union([answerText, z.array(shortText).min(1).max(12)])
+})
+const sectionInstructions = {
+  abstract: '概括摘要明确提出的问题、方法及主要结果。随后说明理解摘要最需要注意的术语和主张。',
+  section: '概括本节主旨及它在文章里的作用。理解要点随章节而定：引言说明研究缺口与问题，方法说明输入、步骤及输出，结果说明证据与局限。只写与本节相关的要点。'
+}
 
 export function makeAi(store: Storage) {
   const runningAnalyses = new Map<string, Promise<void>>()
@@ -216,6 +237,26 @@ export function makeAi(store: Storage) {
     if (saved) return saved
     const article = await requireArticle(store, id)
     const block = locate(article, blockId)
+    const section = block.heading && readingSections(article.content).get(block.id)
+    const content = section
+      ? await explainSection(article, section)
+      : await explainBlock(article, block)
+    await requireArticle(store, id)
+    const note: Annotation = { id: randomUUID(), articleId: id, blockId, content, type: block.type, createdAt: new Date().toISOString() }
+    await store.annotations.update((all) => [...all, note])
+    return note
+  }
+
+  async function explainSection(article: Article, section: ReadingSection) {
+    const guide = await complete(
+      sectionInstructions[section.kind] + '依据所提供的本节原文，保留原文数据的单位和适用条件，明确省略或未说明的信息。保持精简，返回 {"summary":"两到三句中文概括","understanding":["中文理解要点"]}。',
+      sectionContext(article, section), sectionResponse
+    )
+    const points = Array.isArray(guide.understanding) ? guide.understanding.map((point) => '- ' + point).join('\n') : guide.understanding
+    return '**概括**\n\n' + guide.summary + '\n\n**理解要点**\n\n' + points
+  }
+
+  async function explainBlock(article: Article, block: ContentBlock) {
     const prompt = blockContext(article, block)
     let input: MessageInput = prompt
     if (block.type === 'image') {
@@ -231,11 +272,7 @@ export function makeAi(store: Storage) {
         { type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + bytes.toString('base64') } }
       ]
     }
-    const result = await complete(annotationInstructions[block.type] + '返回 {"content":"中文解读"}。', input, annotationResponse)
-    await requireArticle(store, id)
-    const note: Annotation = { id: randomUUID(), articleId: id, blockId, content: result.content, type: block.type, createdAt: new Date().toISOString() }
-    await store.annotations.update((all) => [...all, note])
-    return note
+    return (await complete(annotationInstructions[block.type] + '返回 {"content":"中文解读"}。', input, annotationResponse)).content
   }
 
   return {
