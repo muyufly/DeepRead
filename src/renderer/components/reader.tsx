@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, PointerEvent } from 'react'
-import { ArrowLeft, Bookmark, ChevronDown, MoreHorizontal, X } from 'lucide-react'
-import { idleSeconds, type Annotation, type Article, type ContentBlock, type Explanation, type Location, type PublicSettings, type Quiz, type ReadingMode, type Selection, type Vocabulary } from '../../shared/model'
+import { ArrowLeft, Bookmark, ChevronDown, X } from 'lucide-react'
+import { idleSeconds, type Annotation, type Article, type ContentBlock, type Explanation, type Location, type PublicSettings, type ReadingMode, type Selection, type Vocabulary } from '../../shared/model'
 import { errorMessage } from '@/lib/utils'
 import { Button } from './ui/button'
-import { Modal } from './ui/dialog'
 import { Markdown } from './markdown'
 import { Pdf } from './pdf'
+import { QuizDialog } from './quiz-dialog'
 import { addTermMarker, getSelection, getTermSelection, rangeAt, targetFor } from './reader-location'
 
 const modeLabels = { clean: '纯净', assisted: '辅助', deep: '深度' }
@@ -24,6 +24,7 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
   const [entries, setEntries] = useState<Vocabulary[]>([])
   const [card, setCard] = useState<Card>()
   const [quizTarget, setQuizTarget] = useState<string | null>()
+  const generateQuiz = useCallback(async () => [await window.deepread.ai.quiz(article.id, quizTarget ?? undefined)], [article.id, quizTarget])
   const [feedback, setFeedback] = useState('')
   const [progress, setProgress] = useState(article.progress)
   const viewport = useRef<HTMLDivElement>(null)
@@ -244,17 +245,14 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
             <label>主题 <select value={settings.theme} onChange={(event) => void setAppearance('theme', event.target.value)}><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></label>
           </div>
         </details>
-        <details className="tool-menu">
-          <summary title="阅读工具" aria-label="阅读工具"><MoreHorizontal size={18} /></summary>
-          <div className="menu-panel">
-            <button onClick={() => setQuizTarget(null)}>理解检验</button>
-            {article.hasPdf && article.format !== 'pdf' && <button onClick={switchView}>{pdf ? '切换到流式正文' : '查看 PDF 原版'}</button>}
-            {article.pdfDownload === 'pending' && <span className="menu-note">PDF 下载中…</span>}
-            {article.pdfDownload === 'failed' && <button onClick={() => {
-              void window.deepread.article.original(article.id).catch((error) => setFeedback(errorMessage(error)))
-            }}>重新下载 PDF</button>}
-          </div>
-        </details>
+        <Button variant="ghost" size="small" onClick={() => setQuizTarget(null)}>理解检验</Button>
+        {article.format !== 'pdf' && article.hasPdf && <Button variant="ghost" size="small" onClick={switchView}>
+          {pdf ? '返回正文' : '查看 PDF 原版'}
+        </Button>}
+        {article.pdfDownload === 'pending' && <Button variant="ghost" size="small" disabled>PDF 下载中…</Button>}
+        {article.pdfDownload === 'failed' && <Button variant="ghost" size="small" onClick={() => {
+          void window.deepread.article.original(article.id).catch((error) => setFeedback(errorMessage(error)))
+        }}>重新下载 PDF</Button>}
       </div>
     </header>
     {feedback && <div className="reader-feedback" role="status">{feedback}<Button size="icon" variant="ghost" aria-label="关闭提示" onClick={() => setFeedback('')}><X size={14} /></Button></div>}
@@ -286,7 +284,7 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
           if (ticket === request.current) setCard((previous) => previous && { ...previous, detail: errorMessage(error) })
         }
       }} />}
-    {quizTarget !== undefined && <QuizDialog id={article.id} blockId={quizTarget ?? undefined} close={() => setQuizTarget(undefined)} />}
+    {quizTarget !== undefined && <QuizDialog title="理解检验" generate={generateQuiz} close={() => setQuizTarget(undefined)} />}
   </main>
 }
 
@@ -387,6 +385,7 @@ function SelectionCard({ card, close, define, save, parse }: {
       {card.state === 'loading' && <p role="status">正在查阅语境…</p>}
       {card.state === 'error' && <p className="feedback">{card.error} <button className="text-action" onClick={define}>重试</button></p>}
       {card.definition && <>
+        {card.selection.kind === 'term' && card.definition.meaning && <p><strong>{card.definition.meaning}</strong></p>}
         <p>{card.definition.chinese}</p>
         {card.selection.kind === 'term' && <p className="muted">{card.definition.english}</p>}
         {card.selection.kind === 'passage' && card.selection.location.kind === 'flow' &&
@@ -398,29 +397,4 @@ function SelectionCard({ card, close, define, save, parse }: {
       {card.detail && <Markdown>{card.detail}</Markdown>}
     </>}
   </div>
-}
-
-function QuizDialog({ id, blockId, close }: { id: string; blockId?: string; close(): void }) {
-  const [quiz, setQuiz] = useState<Quiz>()
-  const [error, setError] = useState('')
-  const [answer, setAnswer] = useState<number>()
-  const [submitted, setSubmitted] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let active = true
-    window.deepread.ai.quiz(id, blockId).then((result) => { if (active) setQuiz(result) })
-      .catch((error) => { if (active) setError(errorMessage(error)) })
-    return () => { active = false }
-  }, [id, blockId, attempt])
-  return <Modal title="理解检验" close={close}>
-    {error ? <p className="feedback">{error} <button className="text-action" onClick={() => { setError(''); setAttempt((value) => value + 1) }}>重试</button></p> :
-      quiz ? <div className="form">
-        <p>{quiz.question}</p>
-        {quiz.options.map((choice, index) => <label className="check" key={index}>
-          <input type="radio" name="quiz-answer" disabled={submitted} checked={answer === index} onChange={() => setAnswer(index)} />{choice}
-        </label>)}
-        {submitted ? <p role="status">{answer === quiz.answer ? '回答正确。' : '正确选项：' + quiz.options[quiz.answer] + '。'}{quiz.explanation}</p>
-          : <Button disabled={answer === undefined} onClick={() => setSubmitted(true)}>提交答案</Button>}
-      </div> : <p role="status">正在生成题目…</p>}
-  </Modal>
 }

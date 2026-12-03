@@ -143,14 +143,14 @@ summary::-webkit-details-marker { display: none; }
 .book-meta { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
 .book-bottom { display: flex; gap: 4px; align-items: center; }
 .book-menu { position: absolute; right: 0; top: calc(100% - 84px); }
-.book-menu summary, .reader-tools summary { display: flex; justify-content: center; align-items: center; padding: 4px; min-width: 29px; min-height: 29px; border-radius: 4px; }
-.book-menu summary:hover, .reader-tools summary:hover { background: var(--quiet); }
+.reader-tools summary { display: flex; justify-content: center; align-items: center; padding: 4px; min-width: 29px; min-height: 29px; border-radius: 4px; }
+.reader-tools summary:hover { background: var(--quiet); }
+.book-menu label { white-space: nowrap; }
 .menu-panel { position: absolute; inset: calc(100% + 5px) 0 auto auto; min-width: 150px; z-index: 4; padding: 5px; border: 1px solid var(--rule); border-radius: 7px; background: var(--surface); box-shadow: 0 4px 14px #00000012; }
 .menu-panel button { display: block; text-align: left; width: 100%; border-radius: 4px; padding: 7px 9px; }
 .menu-panel button:hover { background: var(--soft); }
 .menu-panel label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 9px; font-size: 12px; }
 .menu-panel select { padding: 3px 4px; font-size: 12px; }
-.menu-note { display: block; color: var(--muted); padding: 7px 9px; }
 
 .empty { color: var(--muted); padding: 25px 0; border-bottom: 1px solid var(--rule); }
 .workspace-scroll > .empty, .reader-scroll > .empty { margin: 25px; }

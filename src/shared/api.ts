@@ -36,6 +36,7 @@ export interface DeepReadApi {
     parse(selection: Selection): Promise<string>
     ask(id: string, blockId: string, question: string): Promise<string>
     quiz(id: string, blockId?: string): Promise<Quiz>
+    vocabularyQuiz(entryIds: string[]): Promise<Quiz[]>
   }
   settings: {
     get(): Promise<PublicSettings>

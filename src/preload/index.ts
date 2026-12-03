@@ -37,7 +37,8 @@ const api: DeepReadApi = {
     define: (selection) => ipcRenderer.invoke('ai:define', selection),
     parse: (selection) => ipcRenderer.invoke('ai:parse', selection),
     ask: (id, blockId, question) => ipcRenderer.invoke('ai:ask', id, blockId, question),
-    quiz: (id, blockId) => ipcRenderer.invoke('ai:quiz', id, blockId)
+    quiz: (id, blockId) => ipcRenderer.invoke('ai:quiz', id, blockId),
+    vocabularyQuiz: (entryIds) => ipcRenderer.invoke('ai:vocabulary-quiz', entryIds)
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),

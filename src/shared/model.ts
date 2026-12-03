@@ -71,6 +71,7 @@ export interface Vocabulary {
   articleTitle: string
   location: Location
   word: string
+  meaning?: string
   definition: string
   contextualMeaning: string
   example: string
@@ -128,6 +129,7 @@ export interface Selection {
 }
 
 export interface Explanation {
+  meaning?: string
   english: string
   chinese: string
 }
@@ -138,3 +140,5 @@ export interface Quiz {
   answer: number
   explanation: string
 }
+
+export const vocabularyQuizLimit = 5

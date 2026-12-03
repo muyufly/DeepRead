@@ -7,7 +7,7 @@ import { articleIdPattern, pdfPath } from './assets'
 import { makeAi, publicSettings, saveSettings, testSettings } from './ai'
 import { finishArxivPdf, importArxiv, importFile, importText, installSample } from './import'
 import { patchArticle, replaceFile, requireArticle, type Storage } from './storage'
-import { masteryLevels, readingModes, type Article, type ArticleSummary, type Selection } from '../shared/model'
+import { masteryLevels, readingModes, vocabularyQuizLimit, type Article, type ArticleSummary, type Selection } from '../shared/model'
 
 const id = z.string().regex(articleIdPattern)
 const blockId = z.string().min(1).max(75)
@@ -20,7 +20,9 @@ const selection = z.object({
   articleId: id, location, text: z.string().trim().min(1).max(12000),
   context: z.string().max(22000), kind: z.enum(['term', 'passage'])
 })
-const explanation = z.object({ english: z.string().max(1500), chinese: z.string().max(1500) })
+const explanation = z.object({
+  meaning: z.string().trim().min(1).max(48).optional(), english: z.string().max(1500), chinese: z.string().max(1500)
+})
 const sources = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('file') }),
   z.object({ kind: z.literal('text'), title: z.string().trim().min(1).max(240), text: z.string().trim().min(1).max(5_000_000) }),
@@ -157,7 +159,10 @@ export async function registerIpc(store: Storage) {
     const entries = await store.vocabulary.update((all) => {
       const match = all.find(same)
       if (match && !definition) return all
-      const lexical = { definition: definition?.english || '', contextualMeaning: definition?.chinese || '' }
+      const lexical = {
+        definition: definition?.english || '', contextualMeaning: definition?.chinese || '',
+        ...(definition?.meaning ? { meaning: definition.meaning } : {})
+      }
       if (match) return all.map((entry) => entry.id === match.id ? { ...entry, ...lexical } : entry)
       return [{
         id: randomUUID(), articleId: article.id, articleTitle: article.title,
@@ -215,7 +220,8 @@ export async function registerIpc(store: Storage) {
     if (present) {
       await store.vocabulary.update((all) => all.map((entry) => entry.articleId === selected.articleId &&
         entry.word === selected.text && locationMatches(entry.location, selected.location)
-        ? { ...entry, definition: result.english, contextualMeaning: result.chinese } : entry))
+        ? { ...entry, definition: result.english, contextualMeaning: result.chinese, ...(result.meaning ? { meaning: result.meaning } : {}) }
+        : entry))
     }
     return result
   })
@@ -223,6 +229,8 @@ export async function registerIpc(store: Storage) {
   ipcMain.handle('ai:ask', (_event, value: unknown, target: unknown, question: unknown) =>
     ai.ask(id.parse(value), blockId.parse(target), z.string().trim().min(1).max(2400).parse(question)))
   ipcMain.handle('ai:quiz', (_event, value: unknown, target: unknown) => ai.quiz(id.parse(value), blockId.optional().parse(target)))
+  ipcMain.handle('ai:vocabulary-quiz', (_event, value: unknown) =>
+    ai.vocabularyQuiz(z.array(id).min(1).max(vocabularyQuizLimit).parse(value)))
 
   ipcMain.handle('settings:get', () => publicSettings(store))
   ipcMain.handle('settings:update', (_event, value: unknown) => saveSettings(store, settings.parse(value)))

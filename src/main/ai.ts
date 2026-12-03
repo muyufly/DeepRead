@@ -9,6 +9,9 @@ import { cefrLevels, type Annotation, type Article, type ContentBlock, type Expl
 const shortText = z.string().trim().min(1).max(1200)
 const answerText = z.string().trim().min(1).max(6500)
 const explanation = z.object({ english: shortText, chinese: shortText })
+const termExplanation = explanation.extend({
+  meaning: z.string().trim().max(48).regex(/\p{Script=Han}/u)
+})
 const analysis = z.object({
   title: z.string().trim().min(1).max(240).optional(),
   summary: shortText,
@@ -251,11 +254,19 @@ export function makeAi(store: Storage) {
     },
     async define(selection: Selection): Promise<Explanation> {
       const article = await requireArticle(store, selection.articleId)
-      const input = JSON.stringify({ title: article.title, summary: article.summary, ...selection })
-      const instruction = selection.kind === 'term'
-        ? '返回 {"chinese":"中文语境义","english":"一句简洁的英文释义"}。保留术语及数学符号。'
-        : '返回 {"chinese":"所选内容的准确中文译文","english":"一句简短的英文释义"}。保留术语与符号。'
-      return complete(instruction, input, explanation)
+      const input = [
+        '文章标题：' + article.title,
+        article.summary && '摘要：' + article.summary,
+        '所选原文：\n' + selection.text,
+        selection.context && '所在原句：\n' + selection.context
+      ].filter(Boolean).join('\n\n')
+      if (selection.kind === 'term') {
+        return complete(
+          '先给术语本身在当前学科里的简短常用中文译名，再解释它在此处原句中的意思。返回 {"meaning":"中文译名","chinese":"结合原句的中文解释","english":"一句简洁的英文释义"}。例如 sampling 的 meaning 是“采样”。meaning 只填译名本身，chinese 写语境解释。保留术语及数学符号。',
+          input, termExplanation
+        )
+      }
+      return complete('返回 {"chinese":"所选内容的准确中文译文","english":"一句简短的英文释义"}。保留术语与符号。', input, explanation)
     },
     async parse(selection: Selection) {
       const article = await requireArticle(store, selection.articleId)
@@ -271,6 +282,34 @@ export function makeAi(store: Storage) {
       const article = await requireArticle(store, id)
       const context = blockId ? blockContext(article, locate(article, blockId)) : JSON.stringify({ title: article.title, blocks: await analysisExcerpt(store, article) })
       return complete('根据原文设计一道检验理解的单选题。返回 {"question":"题目","options":["选项"],"answer":正确项的零基索引,"explanation":"理由"}。', context, quiz)
+    },
+    async vocabularyQuiz(entryIds: string[]) {
+      const [vocabulary, articles] = await Promise.all([store.vocabulary.read(), store.articles.read()])
+      const articleIds = new Set(articles.map((article) => article.id))
+      const byId = new Map(vocabulary.filter((entry) => articleIds.has(entry.articleId)).map((entry) => [entry.id, entry]))
+      const entries = [...new Set(entryIds)].map((id) => {
+        const entry = byId.get(id)
+        if (!entry) throw new Error('本次测验的词条已变更，请关闭窗口后重新生成。')
+        return { ...entry, word: entry.word.slice(0, 240) }
+      })
+      const materials = entries.map((entry, index) => {
+        return [
+          `第 ${index + 1} 题的术语：${entry.word}`,
+          entry.meaning && '中文译名：' + entry.meaning,
+          entry.contextualMeaning && '语境义：' + entry.contextualMeaning.slice(0, 350),
+          entry.definition && '英文释义：' + entry.definition.slice(0, 350),
+          entry.example && '原句：' + entry.example.slice(0, 900)
+        ].filter(Boolean).join('\n')
+      })
+      const result = await complete(
+        '按给定顺序为每个词条出一道语境单选题。每道题只考查标明的术语，题干必须含该英文术语并以问号结尾，例如“原句中的 sampling 在进行什么操作？”。不要把答案写进题干。每题给出三到四个不同选项，不加 A/B/C 前缀，另给简短中文解析。返回 {"questions":[{"question":"题干","options":["选项"],"answer":正确项的零基索引,"explanation":"解析"}]}。',
+        materials.join('\n\n'),
+        z.object({
+          questions: z.array(quiz.refine((item) => new Set(item.options).size === item.options.length)).length(entries.length)
+        }).refine(({ questions }) => questions.every(({ question }, index) =>
+          /[？?]$/.test(question) && question.toLowerCase().includes(entries[index].word.toLowerCase())))
+      )
+      return result.questions
     }
   }
 }

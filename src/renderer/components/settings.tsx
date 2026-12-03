@@ -34,7 +34,7 @@ export function SettingsDialog({ current, onSave, close }: {
     }
   }
 
-  return <Modal title="设置" description="启用 AI 后，相关原文、选区或图片会发送至你配置的模型服务。" close={close}>
+  return <Modal title="设置" description="使用 AI 时，相关原文、选区、图片或测验词条会发送至你配置的模型服务。" close={close}>
     <form className="form" onSubmit={submit}>
       <label>API Base URL <input required type="url" value={fields.baseUrl} onChange={(event) => change('baseUrl', event.target.value)} /></label>
       <label>API Key <input type="password" autoComplete="new-password" value={fields.apiKey ?? ''}
