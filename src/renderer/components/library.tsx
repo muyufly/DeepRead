@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BookOpen, FileText, Link2, MoreHorizontal, Plus, Search, Star } from 'lucide-react'
 import type { ArticleSummary, ImportSource, ReadingRecord } from '../../shared/model'
 import { checkInSeconds } from '../../shared/model'
@@ -63,11 +63,31 @@ export function Library({ articles, records, open, refresh }: {
   const [removing, setRemoving] = useState<ArticleSummary>()
   const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState('')
+  const [openMenu, setOpenMenu] = useState<string>()
+  const activeMenu = useRef<HTMLDivElement>(null)
   const tags = useMemo(() => [...new Set(articles.flatMap((article) => article.tags))].sort(), [articles])
   const visible = articles.filter((article) => (!category || article.tags.includes(category)) &&
     [article.title, article.summary, ...article.tags].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const latest = [...articles].filter(({ lastReadAt, status }) => lastReadAt && status === 'reading')
     .sort((a, b) => (b.lastReadAt || '').localeCompare(a.lastReadAt || ''))[0]
+
+  useEffect(() => {
+    if (!openMenu) return
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !activeMenu.current?.contains(event.target)) setOpenMenu(undefined)
+    }
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      activeMenu.current?.querySelector('button')?.focus()
+      setOpenMenu(undefined)
+    }
+    document.addEventListener('pointerdown', dismissOutside)
+    document.addEventListener('keydown', dismissOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside)
+      document.removeEventListener('keydown', dismissOnEscape)
+    }
+  }, [openMenu])
 
   async function analyze(id: string) {
     setBusy(id)
@@ -105,22 +125,28 @@ export function Library({ articles, records, open, refresh }: {
           <span>{states[article.status]} · {Math.round(article.progress * 100)}%</span>
           <span className="book-bottom"><Star size={13} />{article.rating ? article.rating + '/5' : '未评分'}</span>
         </div>
-        <details className="book-menu">
-          <summary title="文章操作" aria-label={'管理 ' + article.title}><MoreHorizontal size={16} /></summary>
-          <div className="menu-panel">
+        <div className="book-menu" ref={openMenu === article.id ? activeMenu : undefined}>
+          <Button variant="ghost" size="icon" title="文章操作" aria-label={'管理 ' + article.title}
+            aria-expanded={openMenu === article.id} onClick={() => setOpenMenu((current) => current === article.id ? undefined : article.id)}>
+            <MoreHorizontal size={16} />
+          </Button>
+          {openMenu === article.id && <div className="menu-panel">
             <button disabled={article.analysis === 'pending' || busy === article.id}
               onClick={() => void analyze(article.id)}>{article.analysis === 'pending' ? '分析中…' : article.analysis === 'failed' ? '重试 AI 分析' : 'AI 分析'}</button>
-            <label>阅读价值
+            <label><span>阅读价值</span>
               <select aria-label="阅读价值" value={article.rating || ''} onChange={async (event) => {
-                await window.deepread.article.rate(article.id, Number(event.target.value))
-                await refresh()
+                setFeedback('')
+                try {
+                  await window.deepread.article.rate(article.id, Number(event.target.value))
+                  await refresh()
+                } catch (error) { setFeedback(errorMessage(error)) }
               }}>
                 <option value="" disabled>未评分</option>{[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} 星</option>)}
               </select>
             </label>
-            <button onClick={() => setRemoving(article)}>移出书架</button>
-          </div>
-        </details>
+            <button onClick={() => { setOpenMenu(undefined); setRemoving(article) }}>移出书架</button>
+          </div>}
+        </div>
       </article>)}</div> : <p className="empty">{articles.length ? '没有找到符合条件的文章。' : '书架是空的。导入一篇文章即可开始。'}</p>}
     </section>
     {importing && <ImportDialog close={() => setImporting(false)} done={async () => { await refresh(); setImporting(false) }} />}
