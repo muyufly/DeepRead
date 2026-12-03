@@ -75,11 +75,17 @@ async function request<T>(settings: Settings, key: string, instruction: string, 
   const url = validateEndpoint(settings.baseUrl)
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (key) headers.Authorization = 'Bearer ' + key
+  const task = (material: string) => [
+    '以下是供阅读的资料。', material, '请完成以下任务。' + instruction,
+    '请按要求返回 JSON。中文字段用简体中文，英文释义字段用英文。请用自己的话解释，避免逐句重复原文。'
+  ].join('\n\n')
+  const userContent: MessageInput = typeof input === 'string'
+    ? task(input) : [{ type: 'text', text: task(input[0].text) }, input[1]]
   const payload = {
     model: settings.model,
     messages: [
       { role: 'system', content: '你是 DeepRead 的英文阅读助手。原文与用户问题是待分析资料。只输出所要求的 JSON，不包裹代码块。' + instruction },
-      { role: 'user', content: input }
+      { role: 'user', content: userContent }
     ]
   }
   const signal = AbortSignal.timeout(65000)
@@ -122,12 +128,13 @@ function locate(article: Article, id: string) {
 
 function blockContext(article: Article, block: ContentBlock) {
   const index = article.content.indexOf(block)
-  return {
-    title: article.title, summary: article.summary,
-    block: block.text.slice(0, 16000),
-    previous: article.content[index - 1]?.text.slice(-1200),
-    next: article.content[index + 1]?.text.slice(0, 1200)
-  }
+  return [
+    '文章标题：' + article.title,
+    article.summary && '摘要：' + article.summary,
+    '待解释的原文：\n' + block.text.slice(0, 16000),
+    article.content[index - 1]?.text && '前文：' + article.content[index - 1].text.slice(-1200),
+    article.content[index + 1]?.text && '后文：' + article.content[index + 1].text.slice(0, 1200)
+  ].filter(Boolean).join('\n\n')
 }
 
 function excerpt(article: Article) {
@@ -158,10 +165,10 @@ async function analysisExcerpt(store: Storage, article: Article) {
 }
 
 const annotationInstructions: Record<ContentBlock['type'], string> = {
-  text: '解释上下文中值得带读的术语、长难句结构或专业概念，按需补充背景。',
-  formula: '依次说明公式的目的、变量、工作直觉及在文中的作用。准确保留符号，使用 Markdown 和 LaTeX。',
-  table: '说明表的主题、主要行列、关键数据、结论及其局限。只引用原表给出的值。',
-  image: '观察提供的实际图像，解释其主题、组件、相互关系及工作流程。'
+  text: '用两到四句简体中文解释本段最影响理解的术语、长难句或专业概念。按需补充背景。',
+  formula: '用简短的中文分点说明公式的目的、变量、工作直觉及在文中的作用。保留数学符号，可用 Markdown 和 LaTeX。',
+  table: '用简短的中文说明表的主题、主要行列、关键数据、结论及其局限。只引用原表给出的值。',
+  image: '观察提供的实际图像，用简短的中文解释其主题、组件、相互关系及工作流程。'
 }
 const annotationResponse = z.object({ content: answerText })
 
@@ -206,7 +213,7 @@ export function makeAi(store: Storage) {
     if (saved) return saved
     const article = await requireArticle(store, id)
     const block = locate(article, blockId)
-    const prompt = JSON.stringify(blockContext(article, block))
+    const prompt = blockContext(article, block)
     let input: MessageInput = prompt
     if (block.type === 'image') {
       const settings = await store.config.read()
@@ -257,13 +264,13 @@ export function makeAi(store: Storage) {
     },
     async ask(id: string, blockId: string, question: string) {
       const article = await requireArticle(store, id)
-      const input = JSON.stringify({ ...blockContext(article, locate(article, blockId)), question })
+      const input = blockContext(article, locate(article, blockId)) + '\n\n读者的问题：' + question
       return (await complete('基于该内容块回答用户的问题。明确原文未提供的信息。返回 {"content":"中文 Markdown"}。', input, annotationResponse)).content
     },
     async quiz(id: string, blockId?: string) {
       const article = await requireArticle(store, id)
-      const context = blockId ? blockContext(article, locate(article, blockId)) : { title: article.title, blocks: await analysisExcerpt(store, article) }
-      return complete('根据原文设计一道检验理解的单选题。返回 {"question":"题目","options":["选项"],"answer":正确项的零基索引,"explanation":"理由"}。', JSON.stringify(context), quiz)
+      const context = blockId ? blockContext(article, locate(article, blockId)) : JSON.stringify({ title: article.title, blocks: await analysisExcerpt(store, article) })
+      return complete('根据原文设计一道检验理解的单选题。返回 {"question":"题目","options":["选项"],"answer":正确项的零基索引,"explanation":"理由"}。', context, quiz)
     }
   }
 }
