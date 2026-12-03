@@ -1,0 +1,17 @@
+node_modules/
+out/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+/config.json
+/secrets.enc
+/data/
+/userData/
+
+.DS_Store
+Thumbs.db
