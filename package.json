@@ -1,0 +1,60 @@
+{
+  "name": "deepread",
+  "version": "0.1.0",
+  "private": true,
+  "description": "本地优先的英文文章与论文阅读器",
+  "author": "DeepRead contributors",
+  "type": "module",
+  "main": "out/main/index.js",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && electron-vite build",
+    "package:win": "npm run build && electron-builder --win"
+  },
+  "build": {
+    "appId": "org.deepread.desktop",
+    "productName": "DeepRead",
+    "files": ["out/**/*", "resources/**/*", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "target": "nsis" }
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1",
+    "@radix-ui/react-slot": "^1",
+    "cheerio": "^1",
+    "class-variance-authority": "^0.7",
+    "clsx": "^2",
+    "katex": "^0.16",
+    "lucide-react": "^0.577",
+    "mdast-util-to-markdown": "^2",
+    "pdfjs-dist": "^6",
+    "react": "^19",
+    "react-dom": "^19",
+    "react-markdown": "^10",
+    "rehype-katex": "^7",
+    "remark-gfm": "^4",
+    "remark-math": "^6",
+    "remark-parse": "^11",
+    "sanitize-html": "^2",
+    "tailwind-merge": "^3",
+    "unified": "^11",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/sanitize-html": "^2",
+    "@vitejs/plugin-react": "^5",
+    "electron": "^45",
+    "electron-builder": "^26",
+    "electron-vite": "^6",
+    "tailwindcss": "^4",
+    "typescript": "~5.9",
+    "vite": "^7"
+  }
+}

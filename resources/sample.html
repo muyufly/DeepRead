@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="citation_title" content="A Short Guide to Self-Attention">
+  <title>A Short Guide to Self-Attention</title>
+</head>
+<body>
+<article>
+  <h1>A Short Guide to Self-Attention</h1>
+  <p>Self-attention lets each position in a sequence build a representation from other positions. In a sentence, a token can draw on words several places away without waiting for information to pass through each intervening word. This short survey follows the computation from queries, keys, and values to the design choices that shape modern Transformer models.</p>
+  <h2>1. Queries, keys, and values</h2>
+  <p>Consider the token <em>it</em> in a sentence. To update its representation, a model compares the token’s query with keys associated with candidate positions. Those comparisons determine how much of each position’s value contributes to the update. Queries and keys are learned projections used to compute compatibility. Values carry the information to be combined.</p>
+  <p>A query is not a natural-language question. It is a vector computed from an input representation. Similarly, a key is a vector the model can compare against that query. The output is a weighted combination of values, with a different weighting for each query position.</p>
+  <h2>2. Scaled dot-product attention</h2>
+  <p>The original Transformer computes scaled dot-product attention. It compares queries with keys by taking dot products, scales those scores, and applies a softmax across the available keys. The resulting weights determine how much each value contributes to each query’s output.</p>
+  <div class="ltx_equation">
+    <math display="block" alttext="Attention(Q,K,V) = softmax(Q K^T / sqrt(d_k)) V">
+      <mrow><mi>Attention</mi><mo>(</mo><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>)</mo><mo>=</mo>
+      <mi>softmax</mi><mo>(</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow>
+      <msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mfrac><mo>)</mo><mi>V</mi></mrow>
+    </math>
+  </div>
+  <p>Here, Q, K, and V are matrices of queries, keys, and values, and d<sub>k</sub> is the dimension of a key. When the coordinates of queries and keys have comparable independent variance, the variance of an unscaled dot product grows with that dimension. Dividing by its square root moderates the magnitude of the scores before softmax.</p>
+  <figure>
+    <img alt="Queries and keys enter a score step, which is followed by per-query softmax and a weighted sum with values." width="1100" height="300">
+    <figcaption>Figure 1. One attention head. Values enter at the final weighted sum.</figcaption>
+  </figure>
+  <h2>3. Masking and multi-head attention</h2>
+  <p>Masked positions are excluded before softmax. In causal language modeling, a token can attend to earlier tokens and itself, while later tokens are masked. Padding masks serve a separate purpose by excluding artificial padding positions used to batch sequences of unequal length.</p>
+  <p>Multi-head attention runs several attention operations on learned projections in parallel. The resulting representations are concatenated and projected again. Different heads can learn distinct weighting patterns, but a high attention weight on a token does not by itself prove that the token caused the final prediction.</p>
+  <h2>4. What changes as sequences grow?</h2>
+  <p>Full attention forms an interaction for every query–key pair. The choice of implementation affects how much intermediate data must be saved or moved. The following table separates three approaches by what each changes.</p>
+  <table>
+    <caption>Table 1. Full, windowed, and tiled exact attention.</caption>
+    <thead><tr><th scope="col">Approach</th><th scope="col">Accessible keys per query</th><th scope="col">What changes</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Dense attention</th><td>All unmasked positions</td><td>Directly evaluates pairwise interactions.</td></tr>
+      <tr><th scope="row">Windowed attention</th><td>A bounded local neighborhood</td><td>Reduces the interaction count at the cost of direct long-range links.</td></tr>
+      <tr><th scope="row">Tiled exact attention</th><td>All unmasked positions</td><td>Uses tiling to reduce memory traffic while computing the same operation.</td></tr>
+    </tbody>
+  </table>
+  <p>For a sequence of length n, dense attention considers on the order of n squared pairs. A local window of fixed width limits the number of pairs per query. A tiled implementation of full attention still considers the same unmasked pairs as dense attention, but it can avoid storing an entire score matrix in slower memory.</p>
+  <h2>5. Reading a Transformer paper</h2>
+  <p>When a paper claims a faster attention method, determine whether it changes the set of accessible keys, approximates the scores, or changes only how the operation is executed. Compare performance at the same sequence length and hardware, and check whether the reported figure is training throughput, generation latency, or peak memory.</p>
+  <h2>References</h2>
+  <ol>
+    <li>Vaswani et al. (2017). Attention Is All You Need. arXiv:1706.03762.</li>
+    <li>Beltagy, Peters, and Cohan (2020). Longformer: The Long-Document Transformer. arXiv:2004.05150.</li>
+    <li>Dao et al. (2022). FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness. arXiv:2205.14135.</li>
+  </ol>
+  <p>Original reading guide and diagram by DeepRead contributors, released under CC BY 4.0.</p>
+</article>
+</body>
+</html>

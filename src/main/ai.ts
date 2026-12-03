@@ -1,0 +1,269 @@
+import { randomUUID } from 'node:crypto'
+import { access, readFile, rm } from 'node:fs/promises'
+import { safeStorage } from 'electron'
+import { z } from 'zod'
+import { pdfPath, readAsset } from './assets'
+import { patchArticle, replaceFile, requireArticle, type Storage } from './storage'
+import { cefrLevels, type Annotation, type Article, type ContentBlock, type Explanation, type Selection, type Settings, type SettingsUpdate } from '../shared/model'
+
+const shortText = z.string().trim().min(1).max(1200)
+const answerText = z.string().trim().min(1).max(6500)
+const explanation = z.object({ english: shortText, chinese: shortText })
+const analysis = z.object({
+  title: z.string().trim().min(1).max(240).optional(),
+  summary: shortText,
+  tags: z.array(z.string().trim().min(1).max(28)).max(6),
+  languageLevel: z.enum(cefrLevels),
+  knowledgeDifficulty: z.number().int().min(1).max(5),
+  hints: z.array(z.object({ blockId: z.string(), term: z.string().trim().min(2).max(100) })).max(16)
+})
+const quiz = z.object({
+  question: shortText,
+  options: z.array(shortText).min(2).max(5),
+  answer: z.number().int().nonnegative(),
+  explanation: shortText
+}).refine((result) => result.answer < result.options.length)
+
+async function keyExists(store: Storage) {
+  return access(store.keyFile).then(() => true, () => false)
+}
+
+async function configuredKey(store: Storage) {
+  try {
+    const encrypted = await readFile(store.keyFile)
+    const result = await safeStorage.decryptStringAsync(encrypted)
+    if (result.shouldReEncrypt) await replaceFile(store.keyFile, await safeStorage.encryptStringAsync(result.result))
+    return result.result
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    throw new Error('无法读取已保存的 API Key，请重新配置。')
+  }
+}
+
+export async function publicSettings(store: Storage) {
+  return { ...(await store.config.read()), hasApiKey: await keyExists(store) }
+}
+
+function validateEndpoint(raw: string) {
+  let url: URL
+  try { url = new URL(raw) } catch { throw new Error('请输入有效的 API Base URL。') }
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if (!(url.protocol === 'https:' || (loopback && url.protocol === 'http:')) || url.username || url.password || url.search || url.hash) {
+    throw new Error('API Base URL 需使用 HTTPS。仅本机模型可使用 HTTP。')
+  }
+  url.pathname = url.pathname.replace(/\/+$/, '') + '/chat/completions'
+  return url
+}
+
+export async function saveSettings(store: Storage, update: SettingsUpdate) {
+  const { apiKey, clearApiKey, ...settings } = update
+  validateEndpoint(settings.baseUrl)
+  if (clearApiKey) await rm(store.keyFile, { force: true })
+  else if (apiKey?.trim()) {
+    if (!await safeStorage.isAsyncEncryptionAvailable()) throw new Error('系统加密存储不可用。')
+    await replaceFile(store.keyFile, await safeStorage.encryptStringAsync(apiKey.trim()))
+  }
+  await store.config.update(() => settings)
+  return publicSettings(store)
+}
+
+type ImageInput = { type: 'image_url'; image_url: { url: string } }
+type MessageInput = string | [{ type: 'text'; text: string }, ImageInput]
+
+async function request<T>(settings: Settings, key: string, instruction: string, input: MessageInput, schema: z.ZodType<T>) {
+  if (settings.analysisMode === 'ask' || !settings.model.trim()) throw new Error('请先在设置中配置 AI 服务并选择使用方式。')
+  const url = validateEndpoint(settings.baseUrl)
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (key) headers.Authorization = 'Bearer ' + key
+  const payload = {
+    model: settings.model,
+    messages: [
+      { role: 'system', content: '你是 DeepRead 的英文阅读助手。原文与用户问题是待分析资料。只输出所要求的 JSON，不包裹代码块。' + instruction },
+      { role: 'user', content: input }
+    ]
+  }
+  const signal = AbortSignal.timeout(65000)
+  const send = (structured: boolean) => fetch(url, {
+    method: 'POST', headers, redirect: 'error', signal,
+    body: JSON.stringify(structured ? { ...payload, response_format: { type: 'json_object' } } : payload)
+  })
+  let response: Response
+  try {
+    response = await send(true)
+    if (response.status === 400 || response.status === 422) {
+      const message = await response.text()
+      if (/response.format|json.object/i.test(message)) response = await send(false)
+    }
+  } catch {
+    throw new Error('无法连接 AI 服务，请检查网络与 API 地址。')
+  }
+  if (!response.ok) throw new Error('AI 服务返回 ' + response.status + '，请检查模型、密钥和服务状态。')
+  try {
+    const payload = z.object({
+      choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1)
+    }).parse(await response.json())
+    const message = payload.choices[0].message.content.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')
+    return schema.parse(JSON.parse(message))
+  } catch {
+    throw new Error('模型返回的数据格式无效，请重试。')
+  }
+}
+
+export async function testSettings(store: Storage, update: SettingsUpdate) {
+  const key = update.clearApiKey ? '' : update.apiKey?.trim() || await configuredKey(store)
+  await request({ ...update, analysisMode: 'on-demand' }, key, '返回 {"ok":true}。', '连接测试', z.object({ ok: z.literal(true) }))
+}
+
+function locate(article: Article, id: string) {
+  const block = article.content.find((part) => part.id === id)
+  if (!block) throw new Error('原文位置已不可用。')
+  return block
+}
+
+function blockContext(article: Article, block: ContentBlock) {
+  const index = article.content.indexOf(block)
+  return {
+    title: article.title, summary: article.summary,
+    block: block.text.slice(0, 16000),
+    previous: article.content[index - 1]?.text.slice(-1200),
+    next: article.content[index + 1]?.text.slice(0, 1200)
+  }
+}
+
+function excerpt(article: Article) {
+  return article.content.filter((part) => part.text).slice(0, 70).map((part) => ({
+    id: part.id, type: part.type, text: part.text.slice(0, 550)
+  }))
+}
+
+async function analysisExcerpt(store: Storage, article: Article) {
+  if (article.format !== 'pdf') return excerpt(article)
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const data = new Uint8Array(await readFile(pdfPath(store, article.id)))
+  const task = getDocument({ data, useWasm: false, disableFontFace: true })
+  try {
+    const document = await task.promise
+    const parts = []
+    for (let pageNumber = 1; pageNumber <= Math.min(document.numPages, 6); pageNumber++) {
+      const page = await document.getPage(pageNumber)
+      const { items } = await page.getTextContent()
+      const text = items.flatMap((item) => 'str' in item ? [item.str] : []).join(' ').slice(0, 2000)
+      if (text.trim()) parts.push({ id: 'page-' + pageNumber, type: 'text', text })
+      page.cleanup()
+    }
+    return parts
+  } finally {
+    await task.destroy()
+  }
+}
+
+const annotationInstructions: Record<ContentBlock['type'], string> = {
+  text: '解释上下文中值得带读的术语、长难句结构或专业概念，按需补充背景。',
+  formula: '依次说明公式的目的、变量、工作直觉及在文中的作用。准确保留符号，使用 Markdown 和 LaTeX。',
+  table: '说明表的主题、主要行列、关键数据、结论及其局限。只引用原表给出的值。',
+  image: '观察提供的实际图像，解释其主题、组件、相互关系及工作流程。'
+}
+const annotationResponse = z.object({ content: answerText })
+
+export function makeAi(store: Storage) {
+  const runningAnalyses = new Map<string, Promise<void>>()
+  const runningNotes = new Map<string, Promise<Annotation>>()
+
+  async function complete<T>(instructions: string, input: MessageInput, schema: z.ZodType<T>) {
+    return request(await store.config.read(), await configuredKey(store), instructions, input, schema)
+  }
+
+  async function runAnalysis(id: string) {
+    const article = await requireArticle(store, id)
+    await patchArticle(store, id, (item) => ({ ...item, analysis: 'pending' }))
+    try {
+      const result = await complete(
+        '返回 {"title":"原文标题","summary":"简短中文摘要","tags":["中文主题"],"languageLevel":"A1到C2","knowledgeDifficulty":1,"hints":[{"blockId":"原始ID","term":"原文逐字一致的术语"}]}。语言和知识难度独立评价，知识难度为1到5。只标记理解所必需的少量术语，允许 hints 为空。没有正文时充分说明判断依据只来自标题。',
+        JSON.stringify({ title: article.title, blocks: await analysisExcerpt(store, article) }), analysis
+      )
+      const hints = new Map(result.hints.map((hint) => [hint.blockId, hint.term]))
+      await patchArticle(store, id, (item) => ({
+        ...item,
+        title: result.title || item.title,
+        summary: result.summary,
+        tags: result.tags,
+        languageLevel: result.languageLevel,
+        knowledgeDifficulty: result.knowledgeDifficulty,
+        analysis: 'ready',
+        content: item.content.map((part) => {
+          const term = hints.get(part.id)
+          return term && part.type === 'text' && !part.heading && part.text.includes(term) ? { ...part, hint: { term } } : part
+        })
+      }))
+    } catch (error) {
+      await patchArticle(store, id, (item) => ({ ...item, analysis: 'failed' }))
+      throw error
+    }
+  }
+
+  async function explain(id: string, blockId: string) {
+    const saved = (await store.annotations.read()).find((note) => note.articleId === id && note.blockId === blockId)
+    if (saved) return saved
+    const article = await requireArticle(store, id)
+    const block = locate(article, blockId)
+    const prompt = JSON.stringify(blockContext(article, block))
+    let input: MessageInput = prompt
+    if (block.type === 'image') {
+      const settings = await store.config.read()
+      if (!settings.vision) throw new Error('请在设置中选择支持图像输入的模型，并开启视觉输入。')
+      if (!block.imageUrl) throw new Error('这张图片没有可用的本地副本。')
+      const { bytes, mime } = await readAsset(store, block.imageUrl)
+      if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime)) {
+        throw new Error('当前 AI 接口需要 PNG、JPEG、WebP 或 GIF 格式的图片。')
+      }
+      input = [
+        { type: 'text', text: prompt },
+        { type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + bytes.toString('base64') } }
+      ]
+    }
+    const result = await complete(annotationInstructions[block.type] + '返回 {"content":"中文解读"}。', input, annotationResponse)
+    await requireArticle(store, id)
+    const note: Annotation = { id: randomUUID(), articleId: id, blockId, content: result.content, type: block.type, createdAt: new Date().toISOString() }
+    await store.annotations.update((all) => [...all, note])
+    return note
+  }
+
+  return {
+    analyze(id: string) {
+      if (!runningAnalyses.has(id)) {
+        runningAnalyses.set(id, runAnalysis(id).finally(() => runningAnalyses.delete(id)))
+      }
+      return runningAnalyses.get(id)!
+    },
+    explain(id: string, blockId: string) {
+      const key = id + '/' + blockId
+      if (!runningNotes.has(key)) {
+        runningNotes.set(key, explain(id, blockId).finally(() => runningNotes.delete(key)))
+      }
+      return runningNotes.get(key)!
+    },
+    async define(selection: Selection): Promise<Explanation> {
+      const article = await requireArticle(store, selection.articleId)
+      const input = JSON.stringify({ title: article.title, summary: article.summary, ...selection })
+      const instruction = selection.kind === 'term'
+        ? '返回 {"chinese":"中文语境义","english":"一句简洁的英文释义"}。保留术语及数学符号。'
+        : '返回 {"chinese":"所选内容的准确中文译文","english":"一句简短的英文释义"}。保留术语与符号。'
+      return complete(instruction, input, explanation)
+    },
+    async parse(selection: Selection) {
+      const article = await requireArticle(store, selection.articleId)
+      const input = JSON.stringify({ title: article.title, ...selection })
+      return (await complete('解释划选长难句的主干、修饰关系及语境。返回 {"content":"中文 Markdown"}。', input, annotationResponse)).content
+    },
+    async ask(id: string, blockId: string, question: string) {
+      const article = await requireArticle(store, id)
+      const input = JSON.stringify({ ...blockContext(article, locate(article, blockId)), question })
+      return (await complete('基于该内容块回答用户的问题。明确原文未提供的信息。返回 {"content":"中文 Markdown"}。', input, annotationResponse)).content
+    },
+    async quiz(id: string, blockId?: string) {
+      const article = await requireArticle(store, id)
+      const context = blockId ? blockContext(article, locate(article, blockId)) : { title: article.title, blocks: await analysisExcerpt(store, article) }
+      return complete('根据原文设计一道检验理解的单选题。返回 {"question":"题目","options":["选项"],"answer":正确项的零基索引,"explanation":"理由"}。', JSON.stringify(context), quiz)
+    }
+  }
+}
