@@ -3,16 +3,15 @@ import { BookOpen, LibraryBig, List, Settings } from 'lucide-react'
 import type { Article, ArticleSummary, Location, PublicSettings, ReadingRecord, Vocabulary as Word } from '../shared/model'
 import { Library } from './components/library'
 import { Reader } from './components/reader'
-import { SettingsDialog } from './components/settings'
+import { SettingsPage } from './components/settings'
 import { Vocabulary } from './components/vocabulary'
 import { errorMessage } from '@/lib/utils'
 
 export function App() {
-  const [page, setPage] = useState<'library' | 'vocabulary'>('library')
+  const [page, setPage] = useState<'library' | 'vocabulary' | 'settings'>('library')
   const [articles, setArticles] = useState<ArticleSummary[]>([])
   const [records, setRecords] = useState<ReadingRecord[]>([])
   const [settings, setSettings] = useState<PublicSettings>()
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [reading, setReading] = useState<{ article: Article; jump?: Location }>()
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
@@ -64,16 +63,15 @@ export function App() {
       <nav aria-label="主导航">
         <button aria-current={page === 'library' ? 'page' : undefined} onClick={() => setPage('library')}><LibraryBig size={17} /> 书架</button>
         <button aria-current={page === 'vocabulary' ? 'page' : undefined} onClick={() => setPage('vocabulary')}><List size={18} /> 生词本</button>
-        <button onClick={() => setSettingsOpen(true)} disabled={!settings}><Settings size={17} /> 设置</button>
+        <button aria-current={page === 'settings' ? 'page' : undefined} onClick={() => setPage('settings')}><Settings size={17} /> 设置</button>
       </nav>
     </aside>
     <div className="workspace-scroll">
       {error && <p role="alert" className="shell-feedback">{error}</p>}
       {settings ? page === 'library'
         ? <Library articles={articles} records={records} open={(id) => void open(id)} refresh={refresh} />
-        : <Vocabulary open={showSource} />
+        : page === 'vocabulary' ? <Vocabulary open={showSource} /> : <SettingsPage current={settings} onSave={setSettings} />
         : !error && <p className="empty">正在打开书架…</p>}
     </div>
-    {settingsOpen && settings && <SettingsDialog current={settings} onSave={setSettings} close={() => setSettingsOpen(false)} />}
   </div>
 }

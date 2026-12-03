@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { Annotation, Article, ReadingRecord, Settings, Vocabulary } from '../shared/model'
+import type { Annotation, Article, ArticleQuiz, ReadingRecord, Settings, Vocabulary } from '../shared/model'
 import { defaultSettings } from '../shared/model'
 
 export async function readJson<T>(file: string, fallback: T): Promise<T> {
@@ -50,6 +50,7 @@ export function makeStorage(root: string) {
   return {
     articles: new JsonFile<Article[]>(data('articles'), []),
     annotations: new JsonFile<Annotation[]>(data('annotations'), []),
+    quizzes: new JsonFile<ArticleQuiz[]>(data('quizzes'), []),
     vocabulary: new JsonFile<Vocabulary[]>(data('vocabulary'), []),
     reading: new JsonFile<ReadingRecord[]>(data('reading-records'), []),
     config: new JsonFile<Settings>(join(root, 'config.json'), defaultSettings),

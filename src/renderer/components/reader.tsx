@@ -7,7 +7,7 @@ import { errorMessage } from '@/lib/utils'
 import { Button } from './ui/button'
 import { Markdown } from './markdown'
 import { Pdf } from './pdf'
-import { QuizDialog } from './quiz-dialog'
+import { ReadingQuizDialog } from './reading-quiz'
 import { addTermMarker, getSelection, getTermSelection, rangeAt, targetFor } from './reader-location'
 
 const modeLabels = { clean: '纯净', assisted: '辅助', deep: '深度' }
@@ -26,7 +26,6 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
   const [entries, setEntries] = useState<Vocabulary[]>([])
   const [card, setCard] = useState<Card>()
   const [quizTarget, setQuizTarget] = useState<string | null>()
-  const generateQuiz = useCallback(async () => [await window.deepread.ai.quiz(article.id, quizTarget ?? undefined)], [article.id, quizTarget])
   const [feedback, setFeedback] = useState('')
   const [progress, setProgress] = useState(article.progress)
   const viewport = useRef<HTMLDivElement>(null)
@@ -290,7 +289,8 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
           if (ticket === request.current) setCard((previous) => previous && { ...previous, detail: errorMessage(error) })
         }
       }} />}
-    {quizTarget !== undefined && <QuizDialog title="理解检验" generate={generateQuiz} close={() => setQuizTarget(undefined)} />}
+    {quizTarget !== undefined && <ReadingQuizDialog article={article} defaults={settings.quizDefaults}
+      blockId={quizTarget ?? undefined} close={() => setQuizTarget(undefined)} />}
   </main>
 }
 

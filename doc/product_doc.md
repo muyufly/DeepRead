@@ -119,7 +119,7 @@ AI 主动性主要体现在发现问题，而不是强制解决问题。
 
 ## 3. 产品架构
 
-产品仅包含三个核心页面。
+阅读流程包含三个核心页面。
 
 | 页面       | 核心职责                       |
 | ---------- | ------------------------------ |
@@ -127,7 +127,7 @@ AI 主动性主要体现在发现问题，而不是强制解决问题。
 | Reader     | 沉浸式阅读、划词释义、智能批注 |
 | Vocabulary | 生词积累、语境回顾、掌握度管理 |
 
-API 配置、主题设置等功能通过轻量设置弹窗实现，不新增独立页面。
+API 配置、主题和理解检验的默认选项在侧栏的独立设置页中管理。
 
 不设置独立 AI 聊天页面。
 
@@ -371,7 +371,9 @@ MVP 不实现图片内部的节点定位、框选或自动绘制标注。
 
 用户可针对当前内容块、章节或整篇文章主动发起理解检验。
 
-AI 生成选择题，在用户作答后提供解释。
+用户可在设置页保存默认题数和难度，也可以在出题前调整本次选项。题数支持 1–5 题，难度分为基础、中等和进阶。AI 生成单选题，用户作答后查看解析。
+
+题组可主动保存到当前文章，从同一文章的理解检验中查看和重测。重测沿用原题、选项和解析，重新记录本次作答，无需再次请求模型。
 
 重点检验：
 
@@ -497,7 +499,8 @@ DeepRead/
 │   ├── articles.json
 │   ├── annotations.json
 │   ├── vocabulary.json
-│   └── reading-records.json
+│   ├── reading-records.json
+│   └── quizzes.json
 ├── assets/
 ├── config.json
 └── secrets.enc
@@ -509,7 +512,7 @@ MVP 使用 JSON 文件进行持久化，写入操作统一由 Main 进程管理�
 
 ### 8.4 AI API 配置
 
-设置弹窗支持：
+设置页的模型服务支持：
 
 - API Base URL。
 - API Key。
@@ -537,6 +540,8 @@ API Key 优先使用 Electron safeStorage 加密保存，不向 Renderer 暴露�
 - reading.record
 - ai.analyze
 - ai.assist
+- quizArchive.list
+- quizArchive.save
 - settings.get
 - settings.update
 

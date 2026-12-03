@@ -3,8 +3,9 @@ import { access, readFile, rm } from 'node:fs/promises'
 import { safeStorage } from 'electron'
 import { z } from 'zod'
 import { pdfPath, readAsset } from './assets'
+import { quizQuestion } from './quiz-schema'
 import { patchArticle, replaceFile, requireArticle, type Storage } from './storage'
-import { cefrLevels, type Annotation, type Article, type ContentBlock, type Explanation, type Selection, type Settings, type SettingsUpdate } from '../shared/model'
+import { cefrLevels, defaultSettings, type Annotation, type Article, type ArticleQuiz, type ContentBlock, type Explanation, type QuizOptions, type Selection, type Settings, type SettingsUpdate } from '../shared/model'
 import { readingSections, type ReadingSection } from '../shared/reading-sections'
 
 const shortText = z.string().trim().min(1).max(1200)
@@ -21,12 +22,12 @@ const analysis = z.object({
   knowledgeDifficulty: z.number().int().min(1).max(5),
   hints: z.array(z.object({ blockId: z.string(), term: z.string().trim().min(2).max(100) })).max(16)
 })
-const quiz = z.object({
-  question: shortText,
-  options: z.array(shortText).min(2).max(5),
-  answer: z.number().int().nonnegative(),
-  explanation: shortText
-}).refine((result) => result.answer < result.options.length)
+const difficultyInstructions = {
+  basic: '基础难度，检查原文明示的概念、事实或步骤。',
+  intermediate: '中等难度，要求联系原文中的信息，理解概念关系、步骤原因或证据。',
+  advanced: '进阶难度，考查推理、方法的适用条件或证据的局限，答案仍需有原文依据。'
+}
+const quizFields = '{"question":"题目","options":["选项"],"answer":正确项的零基索引,"explanation":"理由"}'
 
 async function keyExists(store: Storage) {
   return access(store.keyFile).then(() => true, () => false)
@@ -45,7 +46,7 @@ async function configuredKey(store: Storage) {
 }
 
 export async function publicSettings(store: Storage) {
-  return { ...(await store.config.read()), hasApiKey: await keyExists(store) }
+  return { ...defaultSettings, ...(await store.config.read()), hasApiKey: await keyExists(store) }
 }
 
 function validateEndpoint(raw: string) {
@@ -315,10 +316,19 @@ export function makeAi(store: Storage) {
       const input = blockContext(article, locate(article, blockId)) + '\n\n读者的问题：' + question
       return (await complete('基于该内容块回答用户的问题。明确原文未提供的信息。返回 {"content":"中文 Markdown"}。', input, annotationResponse)).content
     },
-    async quiz(id: string, blockId?: string) {
+    async quiz(id: string, options: QuizOptions, blockId?: string): Promise<ArticleQuiz> {
       const article = await requireArticle(store, id)
-      const context = blockId ? blockContext(article, locate(article, blockId)) : JSON.stringify({ title: article.title, blocks: await analysisExcerpt(store, article) })
-      return complete('根据原文设计一道检验理解的单选题。返回 {"question":"题目","options":["选项"],"answer":正确项的零基索引,"explanation":"理由"}。', context, quiz)
+      const excerpt = blockId ? undefined : await analysisExcerpt(store, article)
+      if (excerpt && !excerpt.length) throw new Error('这篇文章没有可用于出题的文字。')
+      const context = blockId ? blockContext(article, locate(article, blockId)) : JSON.stringify({ title: article.title, blocks: excerpt })
+      const instruction = `根据原文设计 ${options.count} 道检验理解的单选题。${difficultyInstructions[options.difficulty]}题目覆盖不同要点，选项尽量简短。`
+      const questions = options.count === 1 ? [
+        await complete(instruction + '返回 ' + quizFields + '。', context, quizQuestion)
+      ] : (await complete(
+        instruction + '返回 {"questions":[' + quizFields + ']}。',
+        context, z.object({ questions: z.array(quizQuestion).length(options.count) })
+      )).questions
+      return { id: randomUUID(), articleId: id, blockId, options, questions, createdAt: new Date().toISOString() }
     },
     async vocabularyQuiz(entryIds: string[]) {
       const [vocabulary, articles] = await Promise.all([store.vocabulary.read(), store.articles.read()])
@@ -342,7 +352,7 @@ export function makeAi(store: Storage) {
         '按给定顺序为每个词条出一道语境单选题。每道题只考查标明的术语，题干必须含该英文术语并以问号结尾，例如“原句中的 sampling 在进行什么操作？”。不要把答案写进题干。每题给出三到四个不同选项，不加 A/B/C 前缀，另给简短中文解析。返回 {"questions":[{"question":"题干","options":["选项"],"answer":正确项的零基索引,"explanation":"解析"}]}。',
         materials.join('\n\n'),
         z.object({
-          questions: z.array(quiz.refine((item) => new Set(item.options).size === item.options.length)).length(entries.length)
+          questions: z.array(quizQuestion.refine((item) => new Set(item.options).size === item.options.length)).length(entries.length)
         }).refine(({ questions }) => questions.every(({ question }, index) =>
           /[？?]$/.test(question) && question.toLowerCase().includes(entries[index].word.toLowerCase())))
       )

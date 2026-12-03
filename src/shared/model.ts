@@ -99,6 +99,7 @@ export interface Settings extends ReadingAppearance {
   model: string
   vision: boolean
   analysisMode: 'ask' | 'automatic' | 'on-demand'
+  quizDefaults: QuizOptions
 }
 
 export interface PublicSettings extends Settings {
@@ -110,11 +111,26 @@ export interface SettingsUpdate extends Settings {
   clearApiKey?: boolean
 }
 
+export const quizDifficulties = ['basic', 'intermediate', 'advanced'] as const
+export type QuizDifficulty = (typeof quizDifficulties)[number]
+export const quizDifficultyLabels: Record<QuizDifficulty, string> = {
+  basic: '基础', intermediate: '中等', advanced: '进阶'
+}
+export const maxReadingQuizQuestions = 5
+
+export interface QuizOptions {
+  count: number
+  difficulty: QuizDifficulty
+}
+
+export const defaultQuizOptions: QuizOptions = { count: 1, difficulty: 'intermediate' }
+
 export const defaultSettings: Settings = {
   baseUrl: 'https://api.openai.com/v1',
   model: '',
   vision: false,
   analysisMode: 'ask',
+  quizDefaults: defaultQuizOptions,
   fontSize: 20,
   lineHeight: 1.68,
   theme: 'light'
@@ -139,6 +155,15 @@ export interface Quiz {
   options: string[]
   answer: number
   explanation: string
+}
+
+export interface ArticleQuiz {
+  id: string
+  articleId: string
+  blockId?: string
+  options: QuizOptions
+  questions: Quiz[]
+  createdAt: string
 }
 
 export const vocabularyQuizLimit = 5

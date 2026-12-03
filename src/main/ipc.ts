@@ -6,8 +6,9 @@ import { z } from 'zod'
 import { articleIdPattern, pdfPath } from './assets'
 import { makeAi, publicSettings, saveSettings, testSettings } from './ai'
 import { finishArxivPdf, importArxiv, importFile, importText, installSample } from './import'
+import { articleQuiz, quizOptions } from './quiz-schema'
 import { patchArticle, replaceFile, requireArticle, type Storage } from './storage'
-import { masteryLevels, readingModes, vocabularyQuizLimit, type Article, type ArticleSummary, type Selection } from '../shared/model'
+import { defaultQuizOptions, masteryLevels, readingModes, vocabularyQuizLimit, type Article, type ArticleSummary, type Selection } from '../shared/model'
 
 const id = z.string().regex(articleIdPattern)
 const blockId = z.string().min(1).max(75)
@@ -33,6 +34,7 @@ const settings = z.object({
   model: z.string().trim().max(240),
   vision: z.boolean(),
   analysisMode: z.enum(['ask', 'automatic', 'on-demand']),
+  quizDefaults: quizOptions.default(defaultQuizOptions),
   fontSize: z.number().min(14).max(34),
   lineHeight: z.number().min(1.3).max(2.4),
   theme: z.enum(['light', 'dark', 'system']),
@@ -113,6 +115,7 @@ export async function registerIpc(store: Storage) {
     await store.articles.update((all) => all.filter((item) => item.id !== articleId))
     await Promise.all([
       store.annotations.update((all) => all.filter((item) => item.articleId !== articleId)),
+      store.quizzes.update((all) => all.filter((item) => item.articleId !== articleId)),
       store.vocabulary.update((all) => all.filter((item) => item.articleId !== articleId)),
       rm(join(store.assets, articleId), { recursive: true, force: true })
     ])
@@ -228,9 +231,23 @@ export async function registerIpc(store: Storage) {
   ipcMain.handle('ai:parse', (_event, value: unknown) => ai.parse(selection.parse(value)))
   ipcMain.handle('ai:ask', (_event, value: unknown, target: unknown, question: unknown) =>
     ai.ask(id.parse(value), blockId.parse(target), z.string().trim().min(1).max(2400).parse(question)))
-  ipcMain.handle('ai:quiz', (_event, value: unknown, target: unknown) => ai.quiz(id.parse(value), blockId.optional().parse(target)))
+  ipcMain.handle('ai:quiz', (_event, value: unknown, options: unknown, target: unknown) =>
+    ai.quiz(id.parse(value), quizOptions.parse(options), blockId.optional().parse(target)))
   ipcMain.handle('ai:vocabulary-quiz', (_event, value: unknown) =>
     ai.vocabularyQuiz(z.array(id).min(1).max(vocabularyQuizLimit).parse(value)))
+
+  ipcMain.handle('quiz-archive:list', async (_event, value: unknown) => {
+    const article = await requireArticle(store, id.parse(value))
+    return (await store.quizzes.read()).filter((quiz) => quiz.articleId === article.id)
+  })
+  ipcMain.handle('quiz-archive:save', async (_event, value: unknown) => {
+    const quiz = articleQuiz.parse(value)
+    const article = await requireArticle(store, quiz.articleId)
+    if (quiz.blockId && !article.content.some((block) => block.id === quiz.blockId)) {
+      throw new Error('测验对应的原文位置已不可用。')
+    }
+    await store.quizzes.update((all) => all.some((item) => item.id === quiz.id) ? all : [quiz, ...all])
+  })
 
   ipcMain.handle('settings:get', () => publicSettings(store))
   ipcMain.handle('settings:update', (_event, value: unknown) => saveSettings(store, settings.parse(value)))

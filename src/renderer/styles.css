@@ -181,6 +181,17 @@ summary::-webkit-details-marker { display: none; }
 .form { display: grid; gap: 11px; }
 .form label { display: grid; gap: 5px; font-weight: 500; }
 .form label.check { display: flex; align-items: baseline; gap: 8px; font-weight: 400; }
+.settings-form { max-width: 620px; }
+.settings-section { padding-block: 19px; border-top: 1px solid var(--rule); }
+.settings-section h2, .quiz-archive h3 { font-size: 16px; font-weight: 650; }
+.settings-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding-top: 17px; border-top: 1px solid var(--rule); }
+.quiz-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 14px; }
+.quiz-actions > span { margin-right: auto; }
+.quiz-archive { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.quiz-archive h3 { margin-bottom: 7px; }
+.quiz-archive li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding-block: 8px; border-bottom: 1px solid var(--rule); }
+.quiz-archive small { display: block; margin-top: 2px; color: var(--muted); }
 .import-tabs { display: flex; gap: 6px; margin: 14px 0 12px; }
 
 .reader { display: grid; grid-template-rows: 44px minmax(0, 1fr) 29px; height: 100%; position: relative; }

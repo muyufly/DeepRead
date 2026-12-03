@@ -1,6 +1,6 @@
 import type {
-  Annotation, Article, ArticleSummary, Explanation, ImportSource, Location,
-  Mastery, PublicSettings, Quiz, ReadingMode, ReadingRecord, Selection, SettingsUpdate, Vocabulary
+  Annotation, Article, ArticleQuiz, ArticleSummary, Explanation, ImportSource, Location,
+  Mastery, PublicSettings, Quiz, QuizOptions, ReadingMode, ReadingRecord, Selection, SettingsUpdate, Vocabulary
 } from './model'
 
 export interface DeepReadApi {
@@ -35,8 +35,12 @@ export interface DeepReadApi {
     define(selection: Selection): Promise<Explanation>
     parse(selection: Selection): Promise<string>
     ask(id: string, blockId: string, question: string): Promise<string>
-    quiz(id: string, blockId?: string): Promise<Quiz>
+    quiz(id: string, options: QuizOptions, blockId?: string): Promise<ArticleQuiz>
     vocabularyQuiz(entryIds: string[]): Promise<Quiz[]>
+  }
+  quizArchive: {
+    list(articleId: string): Promise<ArticleQuiz[]>
+    save(quiz: ArticleQuiz): Promise<void>
   }
   settings: {
     get(): Promise<PublicSettings>
