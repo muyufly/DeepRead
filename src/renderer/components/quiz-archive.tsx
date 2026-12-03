@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { quizDifficultyLabels, type ArticleQuizGroup } from '../../shared/model'
+import { quizDifficultyLabels, type ArticleQuizGroup, type SavedQuiz } from '../../shared/model'
 import { errorMessage } from '@/lib/utils'
+import { QuizQuestions } from './quiz-dialog'
+import { Button } from './ui/button'
+import { Modal } from './ui/dialog'
 
 export function QuizArchive() {
   const [groups, setGroups] = useState<ArticleQuizGroup[]>()
   const [error, setError] = useState('')
+  const [retaking, setRetaking] = useState<{ set: SavedQuiz; title: string }>()
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -42,9 +47,22 @@ export function QuizArchive() {
                       </li>
                     )}</ol>
                   </details>
+                  <div className="saved-quiz-actions">
+                    <Button variant="outline" size="small" onClick={() => {
+                      setAttempt(0)
+                      setRetaking({ set: { quiz, scope }, title: group.title })
+                    }}>重测</Button>
+                  </div>
                 </li>
               )}</ul>
             </section>
           )}</div>}
+    {retaking && <Modal title="重测题组" description={retaking.title + ' · ' + retaking.set.scope} close={() => setRetaking(undefined)}>
+      <div className="quiz-actions">
+        <span className="muted">{retaking.set.quiz.questions.length} 题 · {quizDifficultyLabels[retaking.set.quiz.options.difficulty]}</span>
+        <Button variant="ghost" size="small" onClick={() => setAttempt((value) => value + 1)}>重新作答</Button>
+      </div>
+      <QuizQuestions key={retaking.set.quiz.id + '/' + attempt} questions={retaking.set.quiz.questions} />
+    </Modal>}
   </main>
 }

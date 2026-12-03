@@ -196,7 +196,8 @@ summary::-webkit-details-marker { display: none; }
 .quiz-group { padding-top: 15px; border-top: 1px solid var(--rule); }
 .quiz-group .section-head { align-items: baseline; margin-bottom: 8px; }
 .quiz-group .section-head span { flex: none; }
-.saved-quiz { position: relative; border-bottom: 1px solid var(--rule); }
+.saved-quiz { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; border-bottom: 1px solid var(--rule); }
+.saved-quiz-actions { display: flex; align-items: flex-start; gap: 6px; padding-top: 9px; }
 .saved-quiz summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
 .saved-quiz summary small { display: block; color: var(--muted); margin-top: 3px; }
 .saved-quiz details[open] summary > svg { transform: rotate(180deg); }
