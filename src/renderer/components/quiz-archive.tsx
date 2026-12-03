@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { quizDifficultyLabels, type ArticleQuizGroup, type SavedQuiz } from '../../shared/model'
+import { ChevronDown, Search } from 'lucide-react'
+import { quizDifficulties, quizDifficultyLabels, type ArticleQuiz, type ArticleQuizGroup, type QuizDifficulty, type SavedQuiz } from '../../shared/model'
 import { errorMessage } from '@/lib/utils'
 import { QuizQuestions } from './quiz-dialog'
 import { Button } from './ui/button'
 import { Modal } from './ui/dialog'
 
-export function QuizArchive() {
+export function QuizArchive({ openSource }: { openSource(quiz: ArticleQuiz): void }) {
   const [groups, setGroups] = useState<ArticleQuizGroup[]>()
   const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [difficulty, setDifficulty] = useState<QuizDifficulty | ''>('')
   const [retaking, setRetaking] = useState<{ set: SavedQuiz; title: string }>()
   const [attempt, setAttempt] = useState(0)
 
@@ -19,12 +21,32 @@ export function QuizArchive() {
     return () => { active = false }
   }, [])
 
+  const search = query.trim().toLowerCase()
+  const visibleGroups = groups?.map((group) => ({
+    ...group,
+    sets: group.sets.filter(({ quiz, scope }) => (!difficulty || quiz.options.difficulty === difficulty) &&
+      (!search || group.title.toLowerCase().includes(search) || scope.toLowerCase().includes(search)))
+  })).filter((group) => group.sets.length > 0)
+
   return <main className="workspace">
     <header className="page-title"><h1>题组</h1></header>
+    {!!groups?.length && <div className="section-head">
+      <span>{visibleGroups?.reduce((total, group) => total + group.sets.length, 0)} 套题组</span>
+      <div className="filters">
+        <label className="search"><Search size={16} />
+          <input aria-label="搜索题组" placeholder="搜索文章或章节" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <select aria-label="难度筛选" value={difficulty} onChange={(event) => setDifficulty(event.target.value as QuizDifficulty | '')}>
+          <option value="">全部难度</option>
+          {quizDifficulties.map((level) => <option value={level} key={level}>{quizDifficultyLabels[level]}</option>)}
+        </select>
+      </div>
+    </div>}
     {error ? <p className="feedback" role="alert">{error}</p> :
-      !groups ? <p className="empty" role="status">正在读取题组…</p> :
+      !groups || !visibleGroups ? <p className="empty" role="status">正在读取题组…</p> :
         !groups.length ? <p className="empty">在阅读器的「理解检验」中保存题组后，可以在这里按文章回顾。</p> :
-          <div className="quiz-groups">{groups.map((group) =>
+          !visibleGroups.length ? <p className="empty">没有符合筛选条件的题组。</p> :
+          <div className="quiz-groups">{visibleGroups.map((group) =>
             <section key={group.articleId} className="quiz-group" aria-labelledby={'quiz-group-' + group.articleId}>
               <header className="section-head">
                 <h2 id={'quiz-group-' + group.articleId}>{group.title}</h2>
@@ -48,6 +70,7 @@ export function QuizArchive() {
                     )}</ol>
                   </details>
                   <div className="saved-quiz-actions">
+                    <Button variant="ghost" size="small" onClick={() => openSource(quiz)}>返回原文</Button>
                     <Button variant="outline" size="small" onClick={() => {
                       setAttempt(0)
                       setRetaking({ set: { quiz, scope }, title: group.title })

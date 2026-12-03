@@ -52,9 +52,9 @@ export function App() {
   }
 
   if (reading && settings) return <Reader key={reading.article.id} article={reading.article} jump={reading.jump}
-    settings={settings} onSettings={setSettings} goBack={() => {
+    settings={settings} onSettings={setSettings} backLabel={page === 'quizzes' ? '题组' : '书架'} goBack={() => {
       setReading(undefined)
-      setPage('library')
+      if (page !== 'quizzes') setPage('library')
       void refresh().catch((error) => setError(errorMessage(error)))
     }} />
 
@@ -73,7 +73,9 @@ export function App() {
       {settings ? page === 'library'
         ? <Library articles={articles} records={records} open={(id) => void open(id)} refresh={refresh} />
         : page === 'vocabulary' ? <Vocabulary open={showSource} />
-          : page === 'quizzes' ? <QuizArchive /> : <SettingsPage current={settings} onSave={setSettings} />
+          : page === 'quizzes' ? <QuizArchive openSource={(quiz) => void open(quiz.articleId,
+            quiz.blockId ? { kind: 'flow', blockId: quiz.blockId, offset: 0 } : undefined)} />
+            : <SettingsPage current={settings} onSave={setSettings} />
         : !error && <p className="empty">正在打开书架…</p>}
     </div>
   </div>

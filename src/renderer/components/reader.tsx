@@ -15,9 +15,9 @@ const noteLabels = { text: '段落带读', formula: '公式带读', table: '表�
 type Anchor = { selection: Selection; rect: DOMRect }
 type Card = Anchor & { scrollTop: number; state: 'menu' | 'loading' | 'definition' | 'error'; definition?: Explanation; error?: string; detail?: string; saved?: boolean }
 
-export function Reader({ article, jump, settings, onSettings, goBack }: {
+export function Reader({ article, jump, settings, onSettings, backLabel = '书架', goBack }: {
   article: Article; jump?: Location; settings: PublicSettings;
-  onSettings(settings: PublicSettings): void; goBack(): void
+  onSettings(settings: PublicSettings): void; backLabel?: string; goBack(): void
 }) {
   const [mode, setMode] = useState(article.readingMode)
   const [pdf, setPdf] = useState(jump?.kind === 'pdf' || article.format === 'pdf')
@@ -223,7 +223,7 @@ export function Reader({ article, jump, settings, onSettings, goBack }: {
 
   return <main className="reader">
     <header className="reader-bar">
-      <Button variant="ghost" size="small" onClick={leave}><ArrowLeft size={16} /> 书架</Button>
+      <Button variant="ghost" size="small" onClick={leave}><ArrowLeft size={16} /> {backLabel}</Button>
       <span className="reader-title" title={article.title}>{article.title}</span>
       <div className="reader-tools">
         <select aria-label="阅读模式" value={mode} onChange={(event) => {
