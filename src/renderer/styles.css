@@ -218,7 +218,7 @@ summary::-webkit-details-marker { display: none; }
 .source-content figure { margin: 1em auto .6em; }
 .source-content figcaption, .source-content caption { font-size: .74em; font-family: "Segoe UI", sans-serif; color: var(--muted); margin-top: .45em; text-align: left; }
 .block-formula { margin-block: 1.05em .8em; }
-.block-formula .source-content { overflow-x: auto; }
+.block-formula .source-content { overflow-x: auto; overflow-y: hidden; padding-block: .2em; }
 .block-formula math[display="block"] { margin-inline: auto; }
 .block-table .source-content { overflow-x: auto; }
 .source-content table { width: 100%; border-collapse: collapse; font-size: .82em; }

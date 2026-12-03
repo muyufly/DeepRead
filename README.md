@@ -1,31 +1,66 @@
 # DeepRead
 
-DeepRead 是面向大学生、科研初学者和开发者的本地优先英文阅读桌面应用，首个版本优先支持 Windows。原文是阅读主体，语境释义和批注在对应内容附近展开。
+DeepRead 是一款本地优先的 Windows 桌面英文阅读应用，适合外刊、技术文章和论文研读。英文原文居中排版，术语释义和智能批注在对应内容旁出现。
 
-## MVP 功能范围
+## 核心功能
 
-- **个人书架**管理 arXiv 论文、本地 PDF、Markdown 和粘贴文本，展示语言与知识难度、阅读进度及打卡记录。
-- **阅读器**提供纯净、辅助和深度三种模式，支持划选词句、收藏术语，以及就地查看文本、公式、表格和图片批注。
-- **生词本**保留语境、原句和掌握程度，并支持返回来源位置。
+- **书架** · 导入 arXiv 摘要页或 HTML 链接、本地 PDF、Markdown、TXT 和粘贴文本。arXiv 有 HTML 时优先离线保存正文和插图，同时在后台保留同版本 PDF 原件。书架支持搜索、分类、继续阅读、CEFR 语言难度、1–5 级知识难度和阅读打卡。
+- **阅读器** · 流式正文支持公式、表格、图片和排版设置。PDF 保留原页，带文本层的页面支持划选。辅助和深度模式松手即查义或翻译，纯净模式可普通划选及通过右键主动查义。三种模式按文章保存。
+- **就地批注** · 在原文附近展开文本、公式、表格和图片解读。生成结果保存在本地，深度模式展开已有批注。理解检验与追问由读者主动发起。
+- **生词本** · 收藏原词和原句，查看语境释义、管理掌握程度，点击来源返回当时的位置。
+
+## 应用截图
+
+| 书架 | 阅读器 |
+| --- | --- |
+| ![DeepRead 书架](doc/screenshots/library.png) | ![DeepRead 阅读器](doc/screenshots/reader.png) |
+
+阅读器沿用第二轮概念图的纸白单栏、文字工具栏和内联批注样式。[视觉决策与概念图](doc/ui-concepts/README.md)
+
+## 运行
+
+使用 Windows 10/11 x64、Node.js 22.13+ 或 24，以及随 Node 安装的 npm。首次启动会下载 Electron。以下命令在仓库根目录执行。
+
+```powershell
+npm ci
+npm run dev
+```
+
+生产构建及本地预览如下。
+
+```powershell
+npm run build
+npm start
+```
+
+Windows NSIS 安装包使用 `npm run package:win` 生成，输出位于 `dist/`。首次打包需要下载构建工具。当前构建未配置代码签名。
+
+## 配置 AI
+
+1. 在书架打开 **设置**，填写服务商的 **API Base URL** 和 **模型**。服务商要求鉴权时填写 **API Key**。Base URL 通常以 `/v1` 结尾，应用会自动追加 `/chat/completions`。
+2. 选择「仅在阅读时主动使用」或「导入时自动分析」。选用图像模型时开启「启用模型的视觉输入」。
+3. 点击「测试连接」，成功后保存。AI 模式开启时，触发具体功能所需的原文、选区或图片会发送至该服务。
+
+内置文章可直接阅读。在线导入和发起新解释需要网络，除非使用本机模型服务来生成解释。已保存的文章、插图、PDF 和批注可以离线打开。个人数据位于 Electron 的 `userData` 目录，Windows 上通常为 `%APPDATA%\DeepRead`。配置密钥由 Electron safeStorage 加密，Renderer 只读取密钥是否已保存。
 
 ## 技术栈
 
-Electron、electron-vite、React、TypeScript、Tailwind CSS 和 shadcn/ui。应用数据保存为本地 JSON 文件，桌面安装包使用 electron-builder 构建。AI 请求由 Electron Main 进程发送至用户配置的 OpenAI-compatible API。
+Electron、electron-vite、React、TypeScript、Tailwind CSS、shadcn/ui、PDF.js、react-markdown、remark-gfm、remark-math、rehype-katex 和 electron-builder。Main 进程管理导入与本地 JSON 数据，Preload 提供与业务对应的 IPC 接口。
 
-## 当前进度
+## 第三方资源及许可证
 
-仓库处于初始化阶段。Windows 运行环境、依赖安装与启动步骤将在可运行的桌面框架提交时补充。功能范围、验收要求和提交约定见[产品需求文档](doc/product_doc.md)。
+| 资源 | 来源与许可证 |
+| --- | --- |
+| 内置文章 *A Short Guide to Self-Attention* 及流程图 | DeepRead 原创内容，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 内置文章参考文献 | [Attention Is All You Need](https://arxiv.org/abs/1706.03762)、[Longformer](https://arxiv.org/abs/2004.05150)、[FlashAttention](https://arxiv.org/abs/2205.14135)。文献仅作为参考来源，仓库配套资源使用原创图文。 |
+| PDF.js | [Mozilla PDF.js · Apache-2.0](https://github.com/mozilla/pdf.js/blob/master/LICENSE) |
+| 数学公式与字体 | [KaTeX · MIT](https://github.com/KaTeX/KaTeX/blob/main/LICENSE)，[字体 · SIL OFL 1.1](https://github.com/KaTeX/KaTeX/issues/339) |
+| 图标与界面组件 | [Lucide · ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE)，[shadcn/ui · MIT](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md)，[Radix Primitives · MIT](https://github.com/radix-ui/primitives/blob/main/LICENSE) |
 
-## 界面概念图
-
-阅读器概念图使用同一篇示例文章，便于比较正文布局与批注样式。第二轮展示精简版在批注收起和展开时的样子。图稿及设计记录见[阅读器界面概念](doc/ui-concepts/README.md)。
-
-## AI 配置与资源来源
-
-按产品约定，应用将通过设置弹窗配置 API Base URL、API Key 和模型。已导入的内容可离线阅读，在线导入与新的 AI 解释需要网络。
-
-内置示例将使用开放许可文章。文章及其他第三方资源的来源与许可证随资源登记。
+Node 依赖锁定于 `package-lock.json`，各依赖的许可证随 npm 软件包提供。通过 arXiv 导入的文章适用原作者声明的许可。
 
 ## AI 工具使用说明
 
-本阶段使用 Codex 初始化仓库，使用 ImageGen 生成阅读器界面概念图。生成提示词、设计依据及待确认事项见[设计记录](doc/ui-concepts/README.md)。
+Codex 参与仓库初始化、代码实现、测试和文档编写。ImageGen 用于早期界面概念图。产品范围和视觉方向来自用户确认的需求与评审意见，最终界面以 React、CSS 和真实应用功能实现。内置英文阅读指南由 Codex 辅助撰写，参考文献列在文末。
+
+[产品需求文档](doc/product_doc.md)
