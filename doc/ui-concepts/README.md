@@ -1,6 +1,34 @@
 # DeepRead 阅读器界面概念
 
-三张图均展示 Windows 桌面阅读器的「辅助阅读」状态，使用相同的文章标题、自注意力公式和公式批注。图中的英文段落与阅读进度为示例数据，段落措辞随图稿略有变化。
+界面概念图均展示 Windows 桌面阅读器的「辅助阅读」状态。图中的英文段落与阅读进度为示例数据。
+
+## 第二轮 · 精简阅读器
+
+基于纸白版式，阅读模式改为单个下拉菜单。`Aa` 收纳字号、行距和主题，更多菜单提供理解检验。文章使用一栏排版，进度缩为右下角的百分比。
+
+- [默认阅读](A2-reader-collapsed.png)在公式下方仅显示一行「公式带读」入口。
+- [展开批注](A2-reader-expanded.png)展示点击后的状态，说明直接接在公式下方，正文顺延。
+
+两张图由内置 ImageGen 编辑生成。先从 A 图精简工具栏和批注，再以精简图为底图生成展开态。
+
+<details>
+<summary>第二轮生成提示词</summary>
+
+**默认阅读**
+
+```text
+Use case: ui-mockup / reference edit. Edit the supplied DeepRead desktop reader screenshot into a substantially quieter new version of the same app. Full-bleed single desktop Windows screenshot, landscape 16:10, straight-on. Keep the fictional English article "A Short Guide to Self-Attention", the section "2. Scaled Dot-Product Attention", and the exact same correctly typeset equation Attention(Q, K, V) = softmax(QKᵀ / √dₖ)V. Keep an understated warm paper-white #FAF9F5 flat background. No stylized texture. Aim for a distraction-free long-form document, with a single 680px-ish center column and generous, even margins. Top bar: ultra-slim, with no visible vertical separators, background same as paper; only "← 书架", small muted current article title in sans serif, right-side text-mode dropdown "辅助 ⌄", "Aa", then a small ellipsis for reading tools, and tiny usual Windows controls at far right. One very faint bottom hairline at most. Remove the logo, product wordmark, three visible mode pills, all sidebar, utility labels and large chrome. Body: left align title in the article column, calm 34px editorial serif with medium weight, body 18–19px with 1.6 leading, sparingly bold section headings at 23px. Only one short term, "scaled dot-product attention", receives a barely visible muted sage underline. Center the equation in the column. Just below it, show the COLLAPSED annotation as a single small quiet text link "公式带读" plus a 12px down chevron, aligned with the text-column left margin; NO filled strip, NO boxed note, NO visible explanation, NO special background. Show original prose again below. Only a small quiet "38%" at bottom right for the reading progress; remove the full-width green bar. Main design criterion: the page reads as a continuous piece of English text, with the formula as its only large visual break. Use true Chinese glyphs and legible text. Keep all labels exactly as specified. Do not add other controls, decorative labels, artwork, shadows, color blocks, sliders, pointer, tooltip or popover.
+```
+
+**展开批注**
+
+```text
+Use case: ui-mockup, exact reference edit. Produce the expanded annotation state of this same DeepRead screenshot. Use the supplied image as the canvas and match its 16:10 framing. Change only the small sage green "公式带读" collapsed row directly below the equation and the vertical position of the paragraph that follows it. Invert its existing chevron upwards. Directly below its label, insert these two lines verbatim: "先比较查询与各键的相似度，再用 softmax 将分数转成权重。" and "除以 √dₖ 可以避免维度较高时，点积的幅度过大。" Quiet editorial treatment: use compact 16px regular-weight Chinese sans serif in muted charcoal, two lines of plain text with a small left indent. Same warm paper behind it, no card, no border, no filled panel, no badge, no chat. The original English paragraph that begins "Intuitively" shifts down just enough to make space for the note and carries on in the unchanged size, exact same measure and typography. Freeze the exact screenshot outside this local area: keep article title and section, formula and its exact mathematical layout, every other English word and line wrap, subtle term underline, toolbar and footer at their existing positions, and white margins. No added header, no other changes. This should look like the same reader just after one click.
+```
+
+</details>
+
+## 第一轮 · 三套方向
 
 | 方案 | 图稿 | 设计取舍 |
 | --- | --- | --- |

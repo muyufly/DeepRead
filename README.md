@@ -18,7 +18,7 @@ Electron、electron-vite、React、TypeScript、Tailwind CSS 和 shadcn/ui。应
 
 ## 界面概念图
 
-三张阅读器概念图使用同一篇示例文章，便于比较正文布局与批注样式。图稿及设计记录见[阅读器界面概念](doc/ui-concepts/README.md)。
+阅读器概念图使用同一篇示例文章，便于比较正文布局与批注样式。第二轮展示精简版在批注收起和展开时的样子。图稿及设计记录见[阅读器界面概念](doc/ui-concepts/README.md)。
 
 ## AI 配置与资源来源
 
