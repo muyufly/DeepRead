@@ -37,7 +37,9 @@ export function QuizArchive({ filters, onFilters, openSource }: {
     ...group,
     sets: group.sets.filter(({ quiz, scope }) => (!difficulty || quiz.options.difficulty === difficulty) &&
       (!search || group.title.toLowerCase().includes(search) || scope.toLowerCase().includes(search))).sort(compareDates)
-  })).filter((group) => group.sets.length > 0)
+
+  })).filter((group) => group.sets.length > 0).sort((left, right) => compareDates(left.sets[0], right.sets[0]))
+  
 
   return <main className="workspace">
     <header className="page-title"><h1>题组</h1></header>
