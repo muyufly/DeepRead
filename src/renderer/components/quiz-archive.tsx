@@ -6,11 +6,18 @@ import { QuizQuestions } from './quiz-dialog'
 import { Button } from './ui/button'
 import { Modal } from './ui/dialog'
 
-export function QuizArchive({ openSource }: { openSource(quiz: ArticleQuiz): void }) {
+export interface QuizArchiveFilters {
+  query: string
+  difficulty: QuizDifficulty | ''
+}
+
+export function QuizArchive({ filters, onFilters, openSource }: {
+  filters: QuizArchiveFilters
+  onFilters(filters: QuizArchiveFilters): void
+  openSource(quiz: ArticleQuiz): void
+}) {
   const [groups, setGroups] = useState<ArticleQuizGroup[]>()
   const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
-  const [difficulty, setDifficulty] = useState<QuizDifficulty | ''>('')
   const [retaking, setRetaking] = useState<{ set: SavedQuiz; title: string }>()
   const [attempt, setAttempt] = useState(0)
 
@@ -21,6 +28,7 @@ export function QuizArchive({ openSource }: { openSource(quiz: ArticleQuiz): voi
     return () => { active = false }
   }, [])
 
+  const { query, difficulty } = filters
   const search = query.trim().toLowerCase()
   const visibleGroups = groups?.map((group) => ({
     ...group,
@@ -34,9 +42,11 @@ export function QuizArchive({ openSource }: { openSource(quiz: ArticleQuiz): voi
       <span>{visibleGroups?.reduce((total, group) => total + group.sets.length, 0)} 套题组</span>
       <div className="filters">
         <label className="search"><Search size={16} />
-          <input aria-label="搜索题组" placeholder="搜索文章或章节" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input aria-label="搜索题组" placeholder="搜索文章或章节" value={query}
+            onChange={(event) => onFilters({ ...filters, query: event.target.value })} />
         </label>
-        <select aria-label="难度筛选" value={difficulty} onChange={(event) => setDifficulty(event.target.value as QuizDifficulty | '')}>
+        <select aria-label="难度筛选" value={difficulty}
+          onChange={(event) => onFilters({ ...filters, difficulty: event.target.value as QuizArchiveFilters['difficulty'] })}>
           <option value="">全部难度</option>
           {quizDifficulties.map((level) => <option value={level} key={level}>{quizDifficultyLabels[level]}</option>)}
         </select>

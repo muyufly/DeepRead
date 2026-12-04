@@ -3,13 +3,14 @@ import { BookOpen, LibraryBig, List, ListChecks, Settings } from 'lucide-react'
 import type { Article, ArticleSummary, Location, PublicSettings, ReadingRecord, Vocabulary as Word } from '../shared/model'
 import { Library } from './components/library'
 import { Reader } from './components/reader'
-import { QuizArchive } from './components/quiz-archive'
+import { QuizArchive, type QuizArchiveFilters } from './components/quiz-archive'
 import { SettingsPage } from './components/settings'
 import { Vocabulary } from './components/vocabulary'
 import { errorMessage } from '@/lib/utils'
 
 export function App() {
   const [page, setPage] = useState<'library' | 'vocabulary' | 'quizzes' | 'settings'>('library')
+  const [quizFilters, setQuizFilters] = useState<QuizArchiveFilters>({ query: '', difficulty: '' })
   const [articles, setArticles] = useState<ArticleSummary[]>([])
   const [records, setRecords] = useState<ReadingRecord[]>([])
   const [settings, setSettings] = useState<PublicSettings>()
@@ -73,7 +74,7 @@ export function App() {
       {settings ? page === 'library'
         ? <Library articles={articles} records={records} open={(id) => void open(id)} refresh={refresh} />
         : page === 'vocabulary' ? <Vocabulary open={showSource} />
-          : page === 'quizzes' ? <QuizArchive openSource={(quiz) => void open(quiz.articleId,
+          : page === 'quizzes' ? <QuizArchive filters={quizFilters} onFilters={setQuizFilters} openSource={(quiz) => void open(quiz.articleId,
             quiz.blockId ? { kind: 'flow', blockId: quiz.blockId, offset: 0 } : undefined)} />
             : <SettingsPage current={settings} onSave={setSettings} />
         : !error && <p className="empty">正在打开书架…</p>}
