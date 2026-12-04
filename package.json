@@ -1,8 +1,6 @@
 {
   "name": "deepread",
   "version": "0.4.5",
-
-  
   "private": true,
   "description": "本地优先的英文文章与论文阅读器",
   "author": "DeepRead contributors",
