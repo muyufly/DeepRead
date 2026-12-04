@@ -9,6 +9,7 @@ import { Modal } from './ui/dialog'
 export interface QuizArchiveFilters {
   query: string
   difficulty: QuizDifficulty | ''
+  order: 'newest' | 'oldest'
 }
 
 export function QuizArchive({ filters, onFilters, openSource }: {
@@ -28,12 +29,14 @@ export function QuizArchive({ filters, onFilters, openSource }: {
     return () => { active = false }
   }, [])
 
-  const { query, difficulty } = filters
+  const { query, difficulty, order } = filters
   const search = query.trim().toLowerCase()
+  const direction = order === 'oldest' ? 1 : -1
+  const compareDates = (left: SavedQuiz, right: SavedQuiz) => direction * left.quiz.createdAt.localeCompare(right.quiz.createdAt)
   const visibleGroups = groups?.map((group) => ({
     ...group,
     sets: group.sets.filter(({ quiz, scope }) => (!difficulty || quiz.options.difficulty === difficulty) &&
-      (!search || group.title.toLowerCase().includes(search) || scope.toLowerCase().includes(search)))
+      (!search || group.title.toLowerCase().includes(search) || scope.toLowerCase().includes(search))).sort(compareDates)
   })).filter((group) => group.sets.length > 0)
 
   return <main className="workspace">
@@ -49,6 +52,11 @@ export function QuizArchive({ filters, onFilters, openSource }: {
           onChange={(event) => onFilters({ ...filters, difficulty: event.target.value as QuizArchiveFilters['difficulty'] })}>
           <option value="">全部难度</option>
           {quizDifficulties.map((level) => <option value={level} key={level}>{quizDifficultyLabels[level]}</option>)}
+        </select>
+        <select aria-label="题组排序" value={order}
+          onChange={(event) => onFilters({ ...filters, order: event.target.value as QuizArchiveFilters['order'] })}>
+          <option value="newest">最新优先</option>
+          <option value="oldest">最早优先</option>
         </select>
       </div>
     </div>}
