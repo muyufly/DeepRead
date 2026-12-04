@@ -24,6 +24,7 @@ function createWindow() {
     minWidth: 720,
     minHeight: 540,
     backgroundColor: '#faf9f5',
+    icon: join(app.getAppPath(), 'resources/icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),

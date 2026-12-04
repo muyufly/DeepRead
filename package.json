@@ -21,7 +21,7 @@
     "productName": "DeepRead",
     "files": ["out/**/*", "resources/**/*", "package.json"],
     "directories": { "output": "dist" },
-    "win": { "target": "nsis" }
+    "win": { "target": "nsis", "icon": "resources/icon.png" }
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1",
