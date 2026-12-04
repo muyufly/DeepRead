@@ -10,7 +10,7 @@ import { errorMessage } from '@/lib/utils'
 
 export function App() {
   const [page, setPage] = useState<'library' | 'vocabulary' | 'quizzes' | 'settings'>('library')
-  const [quizFilters, setQuizFilters] = useState<QuizArchiveFilters>({ query: '', difficulty: '' })
+  const [quizFilters, setQuizFilters] = useState<QuizArchiveFilters>({ query: '', difficulty: '', order: 'newest' })
   const [articles, setArticles] = useState<ArticleSummary[]>([])
   const [records, setRecords] = useState<ReadingRecord[]>([])
   const [settings, setSettings] = useState<PublicSettings>()
