@@ -263,6 +263,11 @@ export async function registerIpc(store: Storage) {
     }
     await store.quizzes.update((all) => all.some((item) => item.id === quiz.id) ? all : [quiz, ...all])
   })
+  ipcMain.handle('quiz-archive:delete', async (_event, value: unknown, quizId: unknown) => {
+    const articleId = id.parse(value)
+    const target = z.uuid().parse(quizId)
+    await store.quizzes.update((all) => all.filter((quiz) => quiz.articleId !== articleId || quiz.id !== target))
+  })
 
   ipcMain.handle('settings:get', () => publicSettings(store))
   ipcMain.handle('settings:update', (_event, value: unknown) => saveSettings(store, settings.parse(value)))

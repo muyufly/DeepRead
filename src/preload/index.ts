@@ -43,7 +43,8 @@ const api: DeepReadApi = {
   quizArchive: {
     groups: () => ipcRenderer.invoke('quiz-archive:groups'),
     list: (id) => ipcRenderer.invoke('quiz-archive:list', id),
-    save: (quiz) => ipcRenderer.invoke('quiz-archive:save', quiz)
+    save: (quiz) => ipcRenderer.invoke('quiz-archive:save', quiz),
+    delete: (articleId, quizId) => ipcRenderer.invoke('quiz-archive:delete', articleId, quizId)
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),

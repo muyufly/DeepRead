@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown, Search, Trash2 } from 'lucide-react'
 import { quizDifficulties, quizDifficultyLabels, type ArticleQuiz, type ArticleQuizGroup, type QuizDifficulty, type SavedQuiz } from '../../shared/model'
 import { errorMessage } from '@/lib/utils'
 import { QuizQuestions } from './quiz-dialog'
@@ -21,6 +21,9 @@ export function QuizArchive({ filters, onFilters, openSource }: {
   const [error, setError] = useState('')
   const [retaking, setRetaking] = useState<{ set: SavedQuiz; title: string }>()
   const [attempt, setAttempt] = useState(0)
+  const [removing, setRemoving] = useState<{ set: SavedQuiz; title: string }>()
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -28,6 +31,22 @@ export function QuizArchive({ filters, onFilters, openSource }: {
       .catch((reason) => { if (active) setError(errorMessage(reason)) })
     return () => { active = false }
   }, [])
+
+  async function remove(quiz: ArticleQuiz) {
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await window.deepread.quizArchive.delete(quiz.articleId, quiz.id)
+      setGroups((current) => current?.map((group) => group.articleId === quiz.articleId
+        ? { ...group, sets: group.sets.filter((set) => set.quiz.id !== quiz.id) }
+        : group).filter((group) => group.sets.length > 0))
+      setRemoving(undefined)
+    } catch (reason) {
+      setDeleteError(errorMessage(reason))
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const { query, difficulty, order } = filters
   const search = query.trim().toLowerCase()
@@ -93,6 +112,10 @@ export function QuizArchive({ filters, onFilters, openSource }: {
                       setAttempt(0)
                       setRetaking({ set: { quiz, scope }, title: group.title })
                     }}>重测</Button>
+                    <Button variant="ghost" size="icon" aria-label="删除题组" title="删除题组" onClick={() => {
+                      setDeleteError('')
+                      setRemoving({ set: { quiz, scope }, title: group.title })
+                    }}><Trash2 size={15} /></Button>
                   </div>
                 </li>
               )}</ul>
@@ -104,6 +127,14 @@ export function QuizArchive({ filters, onFilters, openSource }: {
         <Button variant="ghost" size="small" onClick={() => setAttempt((value) => value + 1)}>重新作答</Button>
       </div>
       <QuizQuestions key={retaking.set.quiz.id + '/' + attempt} questions={retaking.set.quiz.questions} />
+    </Modal>}
+    {removing && <Modal title="删除题组" description={`删除「${removing.title}」下的「${removing.set.scope}」题组？`}
+      close={() => { if (!deleting) setRemoving(undefined) }}>
+      {deleteError && <p className="feedback" role="alert">{deleteError}</p>}
+      <div className="modal-actions">
+        <Button variant="outline" disabled={deleting} onClick={() => setRemoving(undefined)}>取消</Button>
+        <Button disabled={deleting} onClick={() => void remove(removing.set.quiz)}>{deleting ? '删除中…' : '删除'}</Button>
+      </div>
     </Modal>}
   </main>
 }

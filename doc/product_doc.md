@@ -385,6 +385,7 @@ MVP 不实现图片内部的节点定位、框选或自动绘制标注。
 理解检验属于可选功能，不阻碍正常阅读。
 
 题组页按来源文章分组，支持按文章及章节搜索、按难度筛选，回顾原题和解析、离线重测及返回原文。
+用户确认后可删除单个题组。
 
 ## 6. Vocabulary — 生词本
 
@@ -545,6 +546,7 @@ API Key 优先使用 Electron safeStorage 加密保存，不向 Renderer 暴露�
 - ai.assist
 - quizArchive.list
 - quizArchive.save
+- quizArchive.delete
 - settings.get
 - settings.update
 

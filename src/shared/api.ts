@@ -42,6 +42,7 @@ export interface DeepReadApi {
     groups(): Promise<ArticleQuizGroup[]>
     list(articleId: string): Promise<ArticleQuiz[]>
     save(quiz: ArticleQuiz): Promise<void>
+    delete(articleId: string, quizId: string): Promise<void>
   }
   settings: {
     get(): Promise<PublicSettings>
